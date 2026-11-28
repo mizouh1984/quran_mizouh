@@ -183,4 +183,65 @@
         <li>📖 <strong>تصفح المصحف الشريف:</strong> عرض الآيات بشكل واضح ومريح للعين على شاشة التلفاز.</li>
         <li>🔄 <strong>تحديث سحابي تلقائي:</strong> تحديث قائمة القراء والإصدارات الجديدة مباشرة من GitHub.</li>
         <li>🛡️ <strong>حماية الذاكرة (Flash Space Guard):</strong> فحص مساحة الفلاش تلقائياً قبل التثبيت لتجنب امتلاء الذاكرة.</li>
-        <li>⚡ <strong>توافق شامل:</strong> يعمل بسلاسة
+        <li>⚡ <strong>توافق شامل:</strong> يعمل بسلاسة على جميع صور Enigma2 الحديثة والقديمة (Python 2 & Python 3).</li>
+      </ul>
+    </div>
+
+    <footer>
+      تطوير: <a href="https://github.com/mizouh1984" target="_blank">Mizou1984</a> • متوفر أيضاً داخل بانل <a href="https://mizouh1984.github.io/E2Store/" target="_blank">E2Store</a>
+    </footer>
+  </div>
+
+  <script>
+    function copyCommand() {
+      const cmd = document.getElementById("install-cmd").innerText;
+      navigator.clipboard.writeText(cmd).then(() => {
+        const btn = document.querySelector(".copy-btn");
+        btn.innerText = "✅ تم النسخ بنجاح!";
+        setTimeout(() => {
+          btn.innerText = "📋 نسخ أمر التثبيت";
+        }, 2500);
+      });
+    }
+
+    let ipkUrl = "";
+    let tarUrl = "";
+
+    // جلب روابط التحميل المباشر لأحدث إصدار من GitHub API
+    fetch("https://api.github.com/repos/mizouh1984/quran_mizouh/releases/latest")
+      .then(response => response.json())
+      .then(data => {
+        if (data.assets && data.assets.length > 0) {
+          data.assets.forEach(asset => {
+            const name = asset.name.toLowerCase();
+            if (name.includes(".ipk")) {
+              ipkUrl = asset.browser_download_url;
+              document.getElementById("btn-ipk").href = ipkUrl;
+            }
+            if (name.includes(".tar.gz") || name.includes(".deb") || name.includes(".tgz")) {
+              tarUrl = asset.browser_download_url;
+              document.getElementById("btn-tar").href = tarUrl;
+            }
+          });
+        }
+      })
+      .catch(err => console.error("API Error:", err));
+
+    // فرض التحميل المباشر عند النقر
+    document.getElementById("btn-ipk").addEventListener("click", function(e) {
+      if (ipkUrl) {
+        e.preventDefault();
+        window.location.href = ipkUrl;
+      }
+    });
+
+    document.getElementById("btn-tar").addEventListener("click", function(e) {
+      if (tarUrl) {
+        e.preventDefault();
+        window.location.href = tarUrl;
+      }
+    });
+  </script>
+
+</body>
+</html>
