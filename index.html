@@ -110,13 +110,19 @@
     }
     .downloads-grid {
       display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
+      flex-direction: column;
+      align-items: center;
       gap: 10px;
       margin-top: 10px;
     }
+    .downloads-grid a {
+      display: inline-block;
+      max-width: 100%;
+    }
     .downloads-grid img {
-      height: 28px;
+      max-width: 100%;
+      height: auto;
+      max-height: 28px;
     }
     footer {
       margin-top: 30px;
@@ -158,10 +164,10 @@
     <div class="card">
       <div class="card-title">📦 التحميل المباشر والتوافق</div>
       <div class="downloads-grid">
-        <a href="https://github.com/mizouh1984/quran_mizouh/releases/latest" target="_blank">
+        <a id="btn-ipk" href="https://github.com/mizouh1984/quran_mizouh/releases/latest">
           <img src="https://img.shields.io/badge/DOWNLOAD-.IPK%20(OPENATV%20%7C%20OPENPLI)-007ec6?style=for-the-badge&logo=linux" alt="Download IPK">
         </a>
-        <a href="https://github.com/mizouh1984/quran_mizouh/releases/latest" target="_blank">
+        <a id="btn-tar" href="https://github.com/mizouh1984/quran_mizouh/releases/latest">
           <img src="https://img.shields.io/badge/DOWNLOAD-.TAR.GZ%20(ALL%20ENIGMA2)-007ec6?style=for-the-badge&logo=linux" alt="Download TAR.GZ">
         </a>
         <img src="https://img.shields.io/badge/FLASH%20SPACE%20GUARD-ACTIVE-2ea44f?style=for-the-badge" alt="Flash Space Guard">
@@ -177,27 +183,4 @@
         <li>📖 <strong>تصفح المصحف الشريف:</strong> عرض الآيات بشكل واضح ومريح للعين على شاشة التلفاز.</li>
         <li>🔄 <strong>تحديث سحابي تلقائي:</strong> تحديث قائمة القراء والإصدارات الجديدة مباشرة من GitHub.</li>
         <li>🛡️ <strong>حماية الذاكرة (Flash Space Guard):</strong> فحص مساحة الفلاش تلقائياً قبل التثبيت لتجنب امتلاء الذاكرة.</li>
-        <li>⚡ <strong>توافق شامل:</strong> يعمل بسلاسة على جميع صور Enigma2 الحديثة والقديمة (Python 2 & Python 3).</li>
-      </ul>
-    </div>
-
-    <footer>
-      تطوير: <a href="https://github.com/mizouh1984" target="_blank">Mizou1984</a> • متوفر أيضاً داخل بانل <a href="https://mizouh1984.github.io/E2Store/" target="_blank">E2Store</a>
-    </footer>
-  </div>
-
-  <script>
-    function copyCommand() {
-      const cmd = document.getElementById("install-cmd").innerText;
-      navigator.clipboard.writeText(cmd).then(() => {
-        const btn = document.querySelector(".copy-btn");
-        btn.innerText = "✅ تم النسخ بنجاح!";
-        setTimeout(() => {
-          btn.innerText = "📋 نسخ أمر التثبيت";
-        }, 2500);
-      });
-    }
-  </script>
-
-</body>
-</html>
+        <li>⚡ <strong>توافق شامل:</strong> يعمل بسلاسة
