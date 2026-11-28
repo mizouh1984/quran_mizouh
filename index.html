@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mizou1984 — قارئ القرآن المتميز (Enigma2)</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      background-color: #0d1117;
+      color: #c9d1d9;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.6;
+      padding: 40px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+    .container {
+      max-width: 720px;
+      width: 100%;
+    }
+    h1 {
+      color: #58a6ff;
+      font-size: 2.3rem;
+      font-weight: 700;
+      margin-bottom: 18px;
+      line-height: 1.35;
+    }
+    .subtitle {
+      font-size: 1.15rem;
+      color: #9ba3ae;
+      margin-bottom: 30px;
+      padding: 0 10px;
+    }
+    .badges {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 35px;
+    }
+    .badges img {
+      height: 28px;
+    }
+    .card {
+      background-color: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 12px;
+      padding: 22px 18px;
+      margin-bottom: 24px;
+      text-align: right;
+    }
+    .card-title {
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: #e6edf3;
+      margin-bottom: 14px;
+      text-align: center;
+    }
+    .code-box {
+      background-color: #0d1117;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      padding: 14px;
+      direction: ltr;
+      text-align: left;
+      overflow-x: auto;
+      position: relative;
+    }
+    code {
+      color: #7ee787;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.92rem;
+      white-space: nowrap;
+    }
+    .copy-btn {
+      display: block;
+      margin: 14px auto 0;
+      background-color: #238636;
+      color: #ffffff;
+      border: none;
+      border-radius: 6px;
+      padding: 8px 18px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.2s;
+    }
+    .copy-btn:hover {
+      background-color: #2ea043;
+    }
+    .features {
+      list-style: none;
+      padding: 0;
+      display: grid;
+      gap: 12px;
+    }
+    .features li {
+      background-color: #0d1117;
+      border: 1px solid #21262d;
+      border-radius: 8px;
+      padding: 12px 15px;
+      font-size: 0.98rem;
+    }
+    .downloads-grid {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .downloads-grid img {
+      height: 28px;
+    }
+    footer {
+      margin-top: 30px;
+      font-size: 0.9rem;
+      color: #8b949e;
+    }
+    footer a {
+      color: #58a6ff;
+      text-decoration: none;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <h1>📖 قارئ القرآن - mizouh<br>المتميز</h1>
+
+    <p class="subtitle">
+      بلوجن احترافي لتلاوة القرآن الكريم وتصفح المصحف الشريف على أجهزة Enigma2 مع دعم التحديث التلقائي الجماعي وتحديث قائمة القراء عن بُعد عبر GitHub.
+    </p>
+
+    <!-- شارات الإحصائيات الحية من GitHub -->
+    <div class="badges">
+      <img src="https://img.shields.io/github/downloads/mizouh1984/quran_mizouh/total?style=for-the-badge&logo=github&label=TOTAL%20DOWNLOADS&color=007ec6" alt="Total Downloads">
+      <img src="https://img.shields.io/github/v/release/mizouh1984/quran_mizouh?style=for-the-badge&label=LATEST%20VERSION&color=2ea44f" alt="Latest Version">
+      <img src="https://img.shields.io/github/downloads/mizouh1984/quran_mizouh/latest/total?style=for-the-badge&label=LATEST%20DOWNLOADS&color=e05d44" alt="Latest Downloads">
+    </div>
+
+    <!-- صندوق أمر التثبيت -->
+    <div class="card">
+      <div class="card-title">🚀 للتثبيت أو التحديث المباشر (IPK & DEB) عبر برنامج Telnet / PuTTY انسخ الأمر التالي:</div>
+      <div class="code-box">
+        <code id="install-cmd">wget -q "--no-check-certificate" https://raw.githubusercontent.com/mizouh1984/quran_mizouh/main/installer.sh -O - | /bin/sh</code>
+      </div>
+      <button class="copy-btn" onclick="copyCommand()">📋 نسخ أمر التثبيت</button>
+    </div>
+
+    <!-- التحميل المباشر والتوافق -->
+    <div class="card">
+      <div class="card-title">📦 التحميل المباشر والتوافق</div>
+      <div class="downloads-grid">
+        <a href="https://github.com/mizouh1984/quran_mizouh/releases/latest" target="_blank">
+          <img src="https://img.shields.io/badge/DOWNLOAD-.IPK%20(OPENATV%20%7C%20OPENPLI)-007ec6?style=for-the-badge&logo=linux" alt="Download IPK">
+        </a>
+        <a href="https://github.com/mizouh1984/quran_mizouh/releases/latest" target="_blank">
+          <img src="https://img.shields.io/badge/DOWNLOAD-.TAR.GZ%20(ALL%20ENIGMA2)-007ec6?style=for-the-badge&logo=linux" alt="Download TAR.GZ">
+        </a>
+        <img src="https://img.shields.io/badge/FLASH%20SPACE%20GUARD-ACTIVE-2ea44f?style=for-the-badge" alt="Flash Space Guard">
+        <img src="https://img.shields.io/badge/PYTHON-2.7%20%26%203.X-007ec6?style=for-the-badge&logo=python&logoColor=white" alt="Python 2.7 & 3.X">
+      </div>
+    </div>
+
+    <!-- أبرز المميزات -->
+    <div class="card">
+      <div class="card-title">✨ أبرز المميزات</div>
+      <ul class="features">
+        <li>🎙️ <strong>مكتبة شاملة للقراء:</strong> عشرات القراء بروايات متعددة وبجودة صوت عالية.</li>
+        <li>📖 <strong>تصفح المصحف الشريف:</strong> عرض الآيات بشكل واضح ومريح للعين على شاشة التلفاز.</li>
+        <li>🔄 <strong>تحديث سحابي تلقائي:</strong> تحديث قائمة القراء والإصدارات الجديدة مباشرة من GitHub.</li>
+        <li>🛡️ <strong>حماية الذاكرة (Flash Space Guard):</strong> فحص مساحة الفلاش تلقائياً قبل التثبيت لتجنب امتلاء الذاكرة.</li>
+        <li>⚡ <strong>توافق شامل:</strong> يعمل بسلاسة على جميع صور Enigma2 الحديثة والقديمة (Python 2 & Python 3).</li>
+      </ul>
+    </div>
+
+    <footer>
+      تطوير: <a href="https://github.com/mizouh1984" target="_blank">Mizou1984</a> • متوفر أيضاً داخل بانل <a href="https://mizouh1984.github.io/E2Store/" target="_blank">E2Store</a>
+    </footer>
+  </div>
+
+  <script>
+    function copyCommand() {
+      const cmd = document.getElementById("install-cmd").innerText;
+      navigator.clipboard.writeText(cmd).then(() => {
+        const btn = document.querySelector(".copy-btn");
+        btn.innerText = "✅ تم النسخ بنجاح!";
+        setTimeout(() => {
+          btn.innerText = "📋 نسخ أمر التثبيت";
+        }, 2500);
+      });
+    }
+  </script>
+
+</body>
+</html>
