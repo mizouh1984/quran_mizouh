@@ -1,0 +1,13 @@
+{
+  "plugin": "QuranMizouh",
+  "name": "قارئ القرآن - mizouh المتميز",
+  "version": "3.4.0",
+  "release_date": "2026-11-29",
+  "force_auto_update": false,
+  "changelog_ar": "الإصدار 3.4.0: تحسين شامل لأزرار التحكم بالريموت، إضافة زر يمين (القراء) ويسار (السور) بمؤشر بصري واضح للتنقل الفوري بينهما، تسريع فائق لقلب صفحات المصحف أثناء التلاوة (فك تشفير مسبق مزدوج < 2ms + استباق 2.0 ثانية قابل للتخصيص)، وتحسينات أداء عامة عبر البحث الثنائي وتقليل استهلاك المعالج.",
+  "changelog_en": "v3.4.0: Upgraded remote control buttons, dedicated Right (Reciters) & Left (Surahs) visual pane switcher with active focus lock, ultra-fast Mushaf page flipping during recitation (double-buffered ePicLoad pre-decoding < 2ms + configurable 2.0s anticipation), and O(log N) binary-search sync performance boost.",
+  "package_url": "https://raw.githubusercontent.com/mizouh1984/quran_mizouh/main/enigma2-plugin-extensions-quranmizouh.tar.gz",
+  "ipk_url": "https://raw.githubusercontent.com/mizouh1984/quran_mizouh/main/enigma2-plugin-extensions-quranmizouh_3.4.0_all.ipk",
+  "installer_url": "https://raw.githubusercontent.com/mizouh1984/quran_mizouh/main/install_quran_mizouh_allinone.sh",
+  "reciters_feed_url": "https://raw.githubusercontent.com/mizouh1984/quran_mizouh/main/reciters_feed.json"
+}
