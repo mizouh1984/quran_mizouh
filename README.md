@@ -4,7 +4,7 @@
 
 **موسوعة قرآنية تفاعلية متكاملة وتجربة تلاوة فائقة السرعة لأجهزة Enigma2**
 
-[![Version](https://img.shields.io/badge/Version-v3.5.2-C9A24D?style=for-the-badge)](https://github.com/mizouh1984/quran_mizouh/releases/latest)
+[![Version](https://img.shields.io/badge/Version-v3.5.3-C9A24D?style=for-the-badge)](https://github.com/mizouh1984/quran_mizouh/releases/latest)
 [![Total Downloads](https://img.shields.io/github/downloads/mizouh1984/quran_mizouh/total?style=for-the-badge&logo=github&label=Downloads&color=16A34A)](https://github.com/mizouh1984/quran_mizouh/releases)
 [![Reciters](https://img.shields.io/badge/Reciters-31%20(Hafs%20%26%20Warsh)-2563EB?style=for-the-badge)](#)
 [![Enigma2](https://img.shields.io/badge/Enigma2-Python%202%20%26%203-0F172A?style=for-the-badge&logo=python&logoColor=white)](#)
@@ -21,7 +21,7 @@
 
 ---
 
-## 🌟 الجديد في الإصدار v3.5.2`
+## 🌟 الجديد في الإصدار v3.5.3`
 
 * **🧠 المساعد القرآني الذكي (AI Tadabbur & Semantic Search):**
   بحث دلالي متطور بالمعنى والموضوع (مثل: *«آيات عن الصبر عند الابتلاء»* أو *«قصص الأنبياء في سورة الشعراء»*) يجلب الآيات المرتبطة مع **أسباب النزول** والفوائد التدبرية.
