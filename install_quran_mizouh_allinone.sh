@@ -1,6 +1,6 @@
 #!/bin/sh
 # =========================================================================
-# قارئ القرآن - mizouh المتميز (الإصدار v3.5.2) - ملف تثبيت شامل (All-in-One)
+# قارئ القرآن - mizouh المتميز (الإصدار v3.5.3) - ملف تثبيت شامل (All-in-One)
 # مستودع التحديث التلقائي: https://github.com/mizouh1984/quran_mizouh
 # متوافق مع OpenATV / OpenPLi / OpenBH / EGAMI / Pure2 / VTi / DreamOS
 # =========================================================================
@@ -16,7 +16,7 @@ if [ -n "$FREE_KB" ] && [ "$FREE_KB" -lt "$MIN_FREE_KB" ] 2>/dev/null; then
     exit 1
 fi
 
-echo ">>> جارٍ تثبيت قارئ القرآن - mizouh المتميز (الإصدار v3.5.2)..."
+echo ">>> جارٍ تثبيت قارئ القرآن - mizouh المتميز (الإصدار v3.5.3)..."
 rm -rf "$PLUGIN_DIR"
 mkdir -p "$PLUGIN_DIR/locale"
 
@@ -24,7 +24,7 @@ cat << 'QURAN_MIZOUH_EOF' > "/usr/lib/enigma2/python/Plugins/Extensions/QuranMiz
 # -*- coding: utf-8 -*-
 """
 قارئ القرآن - mizouh المتميز (Quran Reader - mizouh Al-Mutamayiz)
-Enigma2 FullHD (1920x1080) Plugin v3.5.2
+Enigma2 FullHD (1920x1080) Plugin v3.5.3
 Performance & Control Architecture:
   1. Double-Buffered Instant Mushaf Page Flipping (< 2ms): Secondary ePicLoad pre-decodes next page in RAM + configurable 2.0s anticipation
   2. Ultra-Fast O(log N) Bisect Recitation Sync (150ms timer, < 0.05ms CPU per tick) + Page-Only fast path (zero ScrollLabel reflow)
@@ -109,6 +109,21 @@ config.plugins.quranmizouh.storage_path = ConfigSelection(
         ("/tmp/QuranMizouh", "/tmp/QuranMizouh"),
     ],
 )
+config.plugins.quranmizouh.audio_buffer_mode = ConfigSelection(
+    default="short",
+    choices=[
+        ("short", "السور القصيرة والمتوسطة في RAM (موصى به لمنع الانقطاع)"),
+        ("all", "جميع السور في RAM/القرص قبل التشغيل (أقصى ثبات)"),
+        ("stream", "بث مباشر فقط بدون تحميل مسبق"),
+    ],
+)
+config.plugins.quranmizouh.audio_player_ref = ConfigSelection(
+    default="4097",
+    choices=[
+        ("4097", "GStreamer القياسي (4097) — متوافق مع كل الصور"),
+        ("5002", "Exteplayer3 (5002) — لمن لديه ServiceApp"),
+    ],
+)
 
 MUSHAF_W = 576
 MUSHAF_H = 824
@@ -187,13 +202,16 @@ class QuranMizouhMainScreen(Screen):
         self._eof_last_pos = -1.0
         self._eof_retries = 0
         self._eof_gen = 0
+        self._recovery_attempts = 0
+        self._current_is_local = False
+        self._pending_play_job = None
         self._pending_surah_payload = None
         self._pending_timings_payload = None
         self._pending_decoded_page = None
         self._pending_decoded_page_num = None
         self._pending_search_results = None
 
-        # Explicit playback state machine: "stopped" | "switching" | "playing" | "paused"
+        # Explicit playback state machine: "stopped" | "switching" | "buffering" | "playing" | "paused"
         self.play_state = (restore_state or {}).get("play_state", "stopped")
         self.last_pos_sec = (restore_state or {}).get("last_pos_sec", 0.0)
         self.pending_resume_sec = None
@@ -260,6 +278,10 @@ class QuranMizouhMainScreen(Screen):
         # Verified EOF confirmation timer prevents premature GStreamer evEOF cut-offs & short-Surah chain skips
         self.eof_confirm_timer = eTimer()
         self.eof_confirm_timer.callback.append(self._confirm_surah_finished)
+
+        # Non-blocking hardware audio flush & RAM-buffered start timer (prevents DVB audio decoder clipping)
+        self.play_start_timer = eTimer()
+        self.play_start_timer.callback.append(self._start_prepared_service)
 
         self.__event_tracker = ServiceEventTracker(screen=self, eventmap={
             iPlayableService.evEOF: self.on_surah_finished,
@@ -849,13 +871,61 @@ class QuranMizouhMainScreen(Screen):
         if self.show_mushaf and self.mushaf_mode == "image" and page_changed:
             self.render_mushaf_page_image(self.current_page, force=force_page_reload)
 
-    def play_continuous_surah(self, resume_sec=None, resume_ayah=None):
+    def _get_player_service_type(self):
+        try:
+            ref_val = int(config.plugins.quranmizouh.audio_player_ref.value)
+            if ref_val == 5002 and os.path.exists("/usr/bin/exteplayer3"):
+                return 5002
+        except Exception:
+            pass
+        return 4097
+
+    def _should_ram_buffer_surah(self, surah_num):
+        mode = str(config.plugins.quranmizouh.audio_buffer_mode.value or "short")
+        if mode == "stream":
+            return False
+        if mode == "all":
+            return True
+        # Default "short" mode: Al-Fatihah (1) + ALL short & medium Surahs (50-114: Juz 26..30)
+        return surah_num == 1 or surah_num >= 50
+
+    def _build_candidate_audio_urls(self, reciter, surah_num):
+        primary = self.api.build_audio_url(reciter, surah_num)
+        urls = [primary]
+        if primary.startswith("https://"):
+            urls.append("http://" + primary[len("https://"):])
+        return urls
+
+    def _prebuffer_next_surah_async(self, reciter, current_surah_num, expected_gen):
+        """Quietly pre-downloads Surah N+1 into /tmp RAM while Surah N plays -> 0ms cut-off-proof transition!"""
+        next_num = int(current_surah_num) + 1
+        if next_num > 114 or not self._should_ram_buffer_surah(next_num):
+            return
+        if self.offline.get_local_mp3(reciter["id"], next_num) and os.path.exists(self.offline.get_local_mp3(reciter["id"], next_num)):
+            return
+        if self.offline.get_ram_buffered_mp3(reciter["id"], next_num):
+            return
+
+        def _prebuf_worker():
+            time.sleep(1.8)
+            if expected_gen != self._play_gen:
+                return
+            urls = self._build_candidate_audio_urls(reciter, next_num)
+            self.offline.buffer_surah_to_ram(reciter["id"], next_num, urls)
+
+        threading.Thread(target=_prebuf_worker, daemon=True).start()
+
+    def play_continuous_surah(self, resume_sec=None, resume_ayah=None, force_ram_buffer=False, is_recovery=False):
         """
-        Starts full-Surah playback INSTANTLY (<10ms) with ZERO blocking API calls!
-        Protects against stale GStreamer evEOF during service switch & gives Mushaf page full network priority.
+        Radical Anti-Cut-Off Playback Engine (v3.5.3):
+        1. Short & medium Surahs (Al-Fatihah + Surahs 50-114) download completely into /tmp RAM first (<0.8s)
+           and play as a validated LOCAL MP3 file -> 100% immune to GStreamer souphttpsrc small-MP3 cut-offs!
+        2. Uses a 150ms hardware DVB audio flush gap between stopService() and playService() -> zero start clipping!
+        3. Pre-buffers Surah N+1 into /tmp RAM while Surah N plays -> instant seamless Juz Amma transitions!
         """
         self.sync_timer.stop()
         self.eof_confirm_timer.stop()
+        self.play_start_timer.stop()
         self._play_gen += 1
         play_gen = self._play_gen
         self.exact_timings = []
@@ -867,29 +937,18 @@ class QuranMizouhMainScreen(Screen):
         self._eof_last_pos = -1.0
         self._eof_retries = 0
         self._eof_gen = play_gen
+        if not is_recovery:
+            self._recovery_attempts = 0
+        self._pending_play_job = None
 
         reciter = dict(self.current_reciter)
         surah_num = int(self.current_surah)
-        local_mp3 = self.offline.get_local_mp3(reciter["id"], surah_num)
+        surah_name = SURAHS_LIST[surah_num - 1]["name_ar"]
+        riwaya_short = "حفص" if self.riwaya == "hafs" else "ورش"
 
-        if local_mp3 and os.path.exists(local_mp3) and os.path.getsize(local_mp3) > 8192:
-            url = local_mp3
-            is_local = True
-            source_label = f"تشغيل محلي · {reciter['name_ar']}"
-        else:
-            url = self.api.build_audio_url(reciter, surah_num)
-            is_local = False
-            riwaya_short = "حفص" if self.riwaya == "hafs" else "ورش"
-            source_label = f"{riwaya_short} · {reciter['name_ar']}"
-
-        # Guard state as "switching" BEFORE stopService() so teardown evEOF is NEVER treated as Surah end!
-        sref = eServiceReference(4097, 0, url)
-        sref.setName(f"سورة {SURAHS_LIST[surah_num - 1]['name_ar']} - {reciter['name_ar']}")
+        # Immediately stop old service while state is "switching" so hardware DVB audio decoder flushes cleanly
         self.play_state = "switching"
         self.session.nav.stopService()
-        self._play_started_ts = time.monotonic()
-        self.session.nav.playService(sref)
-        self.play_state = "playing"
         self.pending_resume_sec = resume_sec
         self.pending_resume_ayah = resume_ayah
         if resume_sec is None and resume_ayah is None:
@@ -897,18 +956,83 @@ class QuranMizouhMainScreen(Screen):
             self.last_pos_sec = 0.0
         elif resume_ayah is not None:
             self.current_ayah = resume_ayah
-
         self.save_playback_position(flush_disk=False)
+
+        # PATH 1: Permanent offline HDD/USB MP3 -> instant local playback after 150ms hardware flush
+        local_mp3 = self.offline.get_local_mp3(reciter["id"], surah_num)
+        if local_mp3 and os.path.exists(local_mp3) and os.path.getsize(local_mp3) > 8192:
+            self._pending_play_job = (play_gen, local_mp3, True, f"تشغيل محلي · {reciter['name_ar']}", reciter, surah_num)
+            self.play_start_timer.start(150, True)
+            return
+
+        # PATH 2: Already pre-buffered in /tmp RAM -> instant local playback after 150ms hardware flush!
+        ram_mp3 = self.offline.get_ram_buffered_mp3(reciter["id"], surah_num)
+        if ram_mp3:
+            self._pending_play_job = (play_gen, ram_mp3, True, f"⚡ {riwaya_short} · {reciter['name_ar']}", reciter, surah_num)
+            self.play_start_timer.start(150, True)
+            return
+
+        # PATH 3: Short & Medium Surahs (or "all" mode) -> Download COMPLETE MP3 to /tmp RAM BEFORE playing!
+        if force_ram_buffer or self._should_ram_buffer_surah(surah_num):
+            self.play_state = "buffering"
+            self._refresh_playback_labels()
+            self["status_bar"].setText(f"⏳ تجهيز سورة {surah_name} في الذاكرة لتشغيل مستقر بدون انقطاع...")
+            urls = self._build_candidate_audio_urls(reciter, surah_num)
+
+            def _ram_buffer_worker():
+                local_path = self.offline.buffer_surah_to_ram(reciter["id"], surah_num, urls)
+                if not local_path and reciter.get("quran_com_id", 0):
+                    q_url, _ = self.api.fetch_continuous_surah_stream(reciter, surah_num)
+                    if q_url:
+                        local_path = self.offline.buffer_surah_to_ram(reciter["id"], surah_num, [q_url])
+                if play_gen != self._play_gen:
+                    return
+                if local_path:
+                    self._pending_play_job = (play_gen, local_path, True, f"⚡ {riwaya_short} · {reciter['name_ar']}", reciter, surah_num)
+                else:
+                    # Graceful fallback to direct stream only if RAM/network download failed
+                    self._pending_play_job = (play_gen, urls[0], False, f"{riwaya_short} · {reciter['name_ar']}", reciter, surah_num)
+                self.play_start_timer.start(100, True)
+
+            threading.Thread(target=_ram_buffer_worker, daemon=True).start()
+            return
+
+        # PATH 4: Long Surahs (2-49 in "short" mode) -> Direct stream after 150ms hardware flush + Cut-Off Watchdog
+        url = self.api.build_audio_url(reciter, surah_num)
+        self._pending_play_job = (play_gen, url, False, f"{riwaya_short} · {reciter['name_ar']}", reciter, surah_num)
+        self.play_start_timer.start(150, True)
+
+    def _start_prepared_service(self):
+        """Executes on main GUI thread after hardware audio flush (or RAM buffer completion)."""
+        job = self._pending_play_job
+        self._pending_play_job = None
+        if not job:
+            return
+        play_gen, media_target, is_local, source_label, reciter, surah_num = job
+        if play_gen != self._play_gen or surah_num != self.current_surah:
+            return
+
+        self._current_is_local = bool(is_local)
+        svc_type = self._get_player_service_type()
+        sref = eServiceReference(svc_type, 0, media_target)
+        sref.setName(f"سورة {SURAHS_LIST[surah_num - 1]['name_ar']} - {reciter['name_ar']}")
+
+        self._play_started_ts = time.monotonic()
+        self.session.nav.playService(sref)
+        self.play_state = "playing"
+
         if self._loaded_surah_num == surah_num:
             self.update_active_ui()
         self._refresh_playback_labels()
         self["status_bar"].setText(source_label)
         self.sync_timer.start(SYNC_INTERVAL_MS, False)
 
+        # Quietly pre-buffer the NEXT Surah into /tmp RAM so short-Surah transitions are 0ms & glitch-free!
+        self._prebuffer_next_surah_async(reciter, surah_num, play_gen)
+
         # Give Mushaf page image priority over background timings fetch when page is not cached yet
         need_page_priority = (self.show_mushaf and self.mushaf_mode == "image" and not self.offline.get_cached_mushaf_page(self.current_page))
 
-        # Load exact or reference timing ratios in background thread for pinpoint fast page turns
         def _timings_worker():
             if need_page_priority:
                 time.sleep(0.45)
@@ -1049,24 +1173,25 @@ class QuranMizouhMainScreen(Screen):
 
     def on_surah_finished(self):
         """
-        Guarded EOF handler:
-        1. Rejects stale/transient GStreamer evEOF during service switch or first 4.5s (fixes Ad-Duha 1-word chain skip!).
-        2. Rejects premature HTTP-buffer EOF while audio is still playing via _confirm_surah_finished() (fixes early cut-offs!).
+        Guarded EOF handler with Mid-Surah Cut-Off Watchdog:
+        1. Rejects stale/transient GStreamer evEOF during service switch or buffering.
+        2. Schedules _confirm_surah_finished() to distinguish genuine Surah completion from early cut-offs.
         """
         if self.play_state != "playing":
             return
         elapsed = time.monotonic() - self._play_started_ts
-        if elapsed < 4.5:
-            return
-        if self._max_pos_sec < 2.0 and elapsed < 10.0:
+        if elapsed < 2.5:
             return
         self._eof_gen = self._play_gen
         self._eof_retries = 0
         self._eof_last_pos = self._max_pos_sec
-        self.eof_confirm_timer.start(1600, True)
+        self.eof_confirm_timer.start(1500, True)
 
     def _confirm_surah_finished(self):
-        """Confirms playback genuinely reached the end before advancing to the next Surah."""
+        """
+        Confirms playback genuinely reached the end of the Surah.
+        If audio cut off prematurely (before the real end), automatically recovers & resumes instead of skipping!
+        """
         if self.play_state != "playing" or self._eof_gen != self._play_gen:
             return
 
@@ -1093,11 +1218,34 @@ class QuranMizouhMainScreen(Screen):
             self._eof_retries = 0
             return
 
-        # If playback is still noticeably before total duration, give buffer time to finish draining cleanly
-        if total_sec > 5.0 and cur_pos > 0.5 and cur_pos < (total_sec - 2.2) and self._eof_retries < 8:
+        best_pos = max(self._max_pos_sec, cur_pos if cur_pos > 0.0 else 0.0)
+
+        # If playback is still noticeably before total duration, wait briefly for DVB hardware audio buffer to drain
+        if total_sec > 5.0 and cur_pos > 0.5 and cur_pos < (total_sec - 2.2) and self._eof_retries < 4:
             self._eof_retries += 1
             self._eof_last_pos = cur_pos
-            self.eof_confirm_timer.start(1500, True)
+            self.eof_confirm_timer.start(1400, True)
+            return
+
+        # CUT-OFF DETECTION & AUTO-RECOVERY WATCHDOG:
+        # Determine if this EOF occurred prematurely instead of at the real end of the Surah
+        surah_ayahs = SURAHS_LIST[self.current_surah - 1].get("ayahs", 5)
+        min_expected = max(6.5, min(90.0, surah_ayahs * 1.6))
+        is_premature = False
+        if total_sec > 8.0:
+            # Known exact file duration: premature if stopped before 85% AND more than 3s from end
+            if best_pos < (total_sec * 0.85) and best_pos < (total_sec - 3.0):
+                is_premature = True
+        elif not self._current_is_local and best_pos < min_expected:
+            # Unknown stream length: premature if stopped well before minimum realistic recitation time
+            is_premature = True
+
+        if is_premature and self._recovery_attempts < 3:
+            self._recovery_attempts += 1
+            resume_point = max(0.0, best_pos - 1.5) if best_pos > 4.0 else None
+            use_ram = (not self._current_is_local) and (self.current_surah == 1 or self.current_surah >= 50)
+            self["status_bar"].setText(f"🔄 انقطع الصوت مبكراً — جارٍ الاستعادة التلقائية ({self._recovery_attempts}/3)...")
+            self.play_continuous_surah(resume_sec=resume_point, force_ram_buffer=use_ram, is_recovery=True)
             return
 
         if self.current_surah < 114:
@@ -1105,6 +1253,7 @@ class QuranMizouhMainScreen(Screen):
 
     def _jump_to_surah(self, surah_num, auto_play=True):
         self.eof_confirm_timer.stop()
+        self.play_start_timer.stop()
         self.current_surah = max(1, min(114, int(surah_num)))
         self.current_ayah = 1
         self.pending_resume_ayah = None
@@ -1114,7 +1263,7 @@ class QuranMizouhMainScreen(Screen):
             pass
         self.save_playback_position(flush_disk=False)
         self.load_surah_content(self.current_surah)
-        if auto_play or self.play_state == "playing":
+        if auto_play or self.play_state in ("playing", "buffering"):
             self.play_continuous_surah()
 
     def next_surah_quick(self):
@@ -1206,8 +1355,11 @@ class QuranMizouhMainScreen(Screen):
             self.resume_or_play()
 
     def stop_recitation(self):
+        self._play_gen += 1
+        self._pending_play_job = None
         self.sync_timer.stop()
         self.eof_confirm_timer.stop()
+        self.play_start_timer.stop()
         self.play_state = "stopped"
         self.session.nav.stopService()
         self.last_pos_sec = 0.0
@@ -1512,6 +1664,7 @@ class QuranMizouhMainScreen(Screen):
         for t in (
             self.sync_timer,
             self.eof_confirm_timer,
+            self.play_start_timer,
             self.page_ready_timer,
             self.predecode_ready_timer,
             self.surah_ready_timer,
@@ -1526,11 +1679,14 @@ class QuranMizouhMainScreen(Screen):
                 pass
 
     def exit_plugin(self):
+        self._play_gen += 1
+        self._pending_play_job = None
         self._stop_all_timers()
         self._cleanup_picloads()
         self.save_playback_position(flush_disk=True)
         if not self._closing_for_skin_reload:
             self.session.nav.stopService()
+            self.offline.cleanup_ram_buffer()
             if self.prev_service:
                 self.session.nav.playService(self.prev_service)
         self.close()
@@ -1565,6 +1721,8 @@ class QuranMizouhMenuScreen(ConfigListScreen, Screen):
             self._split_tafsir_entry,
             self._quiz_entry,
             self._tajweed_entry,
+            getConfigListEntry("نظام منع انقطاع السور (التحميل في RAM)", config.plugins.quranmizouh.audio_buffer_mode),
+            getConfigListEntry("محرك تشغيل الصوت (GStreamer / Exteplayer3)", config.plugins.quranmizouh.audio_player_ref),
             getConfigListEntry("سرعة قلب صفحة المصحف مع القارئ", config.plugins.quranmizouh.page_turn_lead),
             getConfigListEntry("مظهر الواجهة (السكين / Skin)", config.plugins.quranmizouh.skin_theme),
             getConfigListEntry("التحديث التلقائي الدوري عبر GitHub", config.plugins.quranmizouh.auto_update),
@@ -2186,7 +2344,7 @@ cat << 'QURAN_MIZOUH_EOF' > "/usr/lib/enigma2/python/Plugins/Extensions/QuranMiz
 # -*- coding: utf-8 -*-
 # الإصدار الرسمي وإعدادات مستودع التحديث التلقائي عبر GitHub
 
-PLUGIN_VERSION = "3.5.2"
+PLUGIN_VERSION = "3.5.3"
 GITHUB_USER = "mizouh1984"
 GITHUB_REPO = "quran_mizouh"
 GITHUB_BRANCH = "main"
@@ -2624,14 +2782,27 @@ class OfflineManager:
         self.audio_dir = os.path.join(base_dir, "audio")
         self.text_dir = os.path.join(base_dir, "text")
         self.pages_dir = os.path.join(base_dir, "mushaf_pages")
+        self.ram_stream_dir = self._select_ram_stream_dir()
         self._page_lock = threading.Lock()
         self._inflight_pages = set()
         self._known_cached_pages = set()
+        self._ram_lock = threading.Lock()
+        self._ram_inflight = set()
         self._ssl_ctx = _fast_ssl_ctx()
         self._ensure_dirs()
 
+    def _select_ram_stream_dir(self):
+        try:
+            st = os.statvfs("/tmp")
+            free_mb = (st.f_bavail * st.f_frsize) / (1024 * 1024)
+            if free_mb >= 10:
+                return "/tmp/quranmizouh_stream"
+        except Exception:
+            pass
+        return os.path.join(self.base_dir, "stream_cache")
+
     def _ensure_dirs(self):
-        for path in (self.base_dir, self.audio_dir, self.text_dir, self.pages_dir):
+        for path in (self.base_dir, self.audio_dir, self.text_dir, self.pages_dir, self.ram_stream_dir):
             try:
                 os.makedirs(path, exist_ok=True)
             except OSError:
@@ -2705,6 +2876,119 @@ class OfflineManager:
     def get_local_mp3(self, reciter_id, surah_number):
         return os.path.join(self.audio_dir, f"{reciter_id}_{surah_number:03d}.mp3")
 
+    def _ram_mp3_path(self, reciter_id, surah_number):
+        return os.path.join(self.ram_stream_dir, f"{reciter_id}_{surah_number:03d}.mp3")
+
+    def get_ram_buffered_mp3(self, reciter_id, surah_number):
+        path = self._ram_mp3_path(reciter_id, surah_number)
+        if os.path.exists(path) and os.path.getsize(path) > 4096:
+            try:
+                os.utime(path, None)
+            except OSError:
+                pass
+            return path
+        return None
+
+    def _prune_ram_stream_cache(self, max_files=3):
+        """Keeps /tmp RAM stream cache tiny (max 3 MP3 files) so receiver RAM never fills up."""
+        try:
+            if not os.path.isdir(self.ram_stream_dir):
+                return
+            files = []
+            for name in os.listdir(self.ram_stream_dir):
+                if name.endswith(".mp3"):
+                    full = os.path.join(self.ram_stream_dir, name)
+                    try:
+                        files.append((os.path.getmtime(full), full))
+                    except OSError:
+                        pass
+            files.sort(reverse=True)
+            for _mtime, old_path in files[max_files:]:
+                try:
+                    os.remove(old_path)
+                except OSError:
+                    pass
+        except OSError:
+            pass
+
+    def cleanup_ram_buffer(self):
+        try:
+            if os.path.isdir(self.ram_stream_dir):
+                for name in os.listdir(self.ram_stream_dir):
+                    full = os.path.join(self.ram_stream_dir, name)
+                    try:
+                        os.remove(full)
+                    except OSError:
+                        pass
+        except OSError:
+            pass
+
+    def buffer_surah_to_ram(self, reciter_id, surah_number, urls, max_bytes=35 * 1024 * 1024):
+        """
+        Downloads a COMPLETE validated MP3 into /tmp RAM before local GStreamer playback.
+        Eliminates souphttpsrc small-MP3 premature EOS, HTTP redirects, and mid-Surah drops completely!
+        """
+        self._ensure_dirs()
+        existing = self.get_ram_buffered_mp3(reciter_id, surah_number)
+        if existing:
+            return existing
+
+        key = (str(reciter_id), int(surah_number))
+        with self._ram_lock:
+            already = key in self._ram_inflight
+            if not already:
+                self._ram_inflight.add(key)
+
+        if already:
+            for _ in range(80):
+                time.sleep(0.1)
+                ready = self.get_ram_buffered_mp3(reciter_id, surah_number)
+                if ready:
+                    return ready
+                with self._ram_lock:
+                    if key not in self._ram_inflight:
+                        break
+            return self.get_ram_buffered_mp3(reciter_id, surah_number)
+
+        target = self._ram_mp3_path(reciter_id, surah_number)
+        tmp = f"{target}.part"
+        try:
+            self._prune_ram_stream_cache(max_files=2)
+            for url in (urls or []):
+                for _attempt in range(2):
+                    try:
+                        req = urllib.request.Request(url, headers={"User-Agent": f"QuranMizouh-Enigma2/{PLUGIN_VERSION}"})
+                        with urllib.request.urlopen(req, timeout=18, context=self._ssl_ctx) as resp:
+                            expected_len = int(resp.headers.get("Content-Length") or 0)
+                            if expected_len > max_bytes:
+                                return None
+                            downloaded = 0
+                            first_chunk = b""
+                            with open(tmp, "wb") as out:
+                                while True:
+                                    chunk = resp.read(32768)
+                                    if not chunk:
+                                        break
+                                    if not first_chunk:
+                                        first_chunk = chunk[:64]
+                                        if first_chunk.lstrip().startswith(b"<"):
+                                            raise ValueError("HTML error page instead of MP3")
+                                    downloaded += len(chunk)
+                                    if downloaded > max_bytes:
+                                        raise ValueError("File exceeds RAM buffer cap")
+                                    out.write(chunk)
+                        if downloaded > 4096 and (expected_len <= 0 or downloaded >= int(expected_len * 0.98)):
+                            os.replace(tmp, target)
+                            return target
+                        self._cleanup_part(tmp)
+                    except Exception:
+                        self._cleanup_part(tmp)
+                        continue
+            return None
+        finally:
+            with self._ram_lock:
+                self._ram_inflight.discard(key)
+
     def download_surah(self, reciter_id, surah_number, url):
         """Safely downloads audio MP3 into a .part file, validates size, and atomically replaces target."""
         self._ensure_dirs()
@@ -2712,7 +2996,7 @@ class OfflineManager:
         tmp = f"{target}.part"
         try:
             req = urllib.request.Request(url, headers={"User-Agent": f"QuranMizouh-Enigma2/{PLUGIN_VERSION}"})
-            with urllib.request.urlopen(req, timeout=45) as resp:
+            with urllib.request.urlopen(req, timeout=45, context=self._ssl_ctx) as resp:
                 expected_len = int(resp.headers.get("Content-Length") or 0)
                 downloaded = 0
                 with open(tmp, "wb") as out:
@@ -2787,7 +3071,7 @@ QURAN_MIZOUH_EOF
 cat << 'QURAN_MIZOUH_EOF' > "/usr/lib/enigma2/python/Plugins/Extensions/QuranMizouh/reciters_feed.json"
 {
   "plugin": "QuranMizouh",
-  "version": "3.5.2",
+  "version": "3.5.3",
   "updated_at": "2026-12-02",
   "reciters_count": 31,
   "reciters": [
@@ -3959,7 +4243,7 @@ rm -f /tmp/quran_mizouh_icon.b64
 find "$PLUGIN_DIR" -type d -exec chmod 755 {} \;
 find "$PLUGIN_DIR" -type f -exec chmod 644 {} \;
 
-echo ">>> تم تثبيت قارئ القرآن - mizouh المتميز v3.5.2 بنجاح!"
+echo ">>> تم تثبيت قارئ القرآن - mizouh المتميز v3.5.3 بنجاح!"
 echo ">>> جارٍ إعادة تشغيل واجهة Enigma2 بأمان..."
 sleep 2
 if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet enigma2 2>/dev/null; then

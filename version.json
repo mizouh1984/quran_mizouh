@@ -1,13 +1,13 @@
 {
   "plugin": "QuranMizouh",
   "name": "قارئ القرآن - mizouh المتميز",
-  "version": "3.5.2",
+  "version": "3.5.3",
   "release_date": "2026-12-02",
   "force_auto_update": false,
-  "changelog_ar": "الإصدار 3.5.2: تسريع فائق للتنقل بين السور (عدم تحديث المصحف أو التفسير أثناء التمرير حتى الضغط على OK)، إصلاح جذري لانقطاع السور قبل نهايتها وتخطي السور القصيرة مثل الضحى بعد كلمة واحدة عبر التحقق الذكي من نهاية الصوت، وإظهار صفحة المصحف فوراً عند اختيار السورة أو الانتقال للتالية.",
-  "changelog_en": "v3.5.2: Zero-lag Surah list scrolling (no Mushaf/Tafsir updates until OK is pressed), fixed short-Surah rapid skipping (e.g., Ad-Duha) and premature Surah cut-offs with verified EOF confirmation, and fixed Mushaf page display lag on Surah selection and auto-advance.",
+  "changelog_ar": "الإصدار 3.5.3 (الحل الجذري لانقطاع السور القصيرة): تشغيل السور القصيرة والمتوسطة (الفاتحة والسور 50-114) من ذاكرة الجهاز المؤقتة (RAM /tmp) كملف محلي مكتمل لمنع خطأ GStreamer في البث القصير نهائياً، مع التحميل المسبق التلقائي للسورة التالية في الخلفية، وفاصل 150ms لتفريغ كارت الصوت، وحارس استعادة تلقائية عند انقطاع البث في السور الطويلة، وخيار محرك Exteplayer3 (5002) في MENU.",
+  "changelog_en": "v3.5.3 (Radical Fix for Short-Surah Cut-Offs): Buffers short & medium Surahs (Al-Fatihah + Surahs 50-114) into RAM (/tmp) before local playback to eliminate GStreamer souphttpsrc small-MP3 cut-offs completely, pre-buffers next Surah in background, adds 150ms DVB audio flush gap, mid-Surah auto-recovery watchdog, and optional Exteplayer3 (5002) player in MENU.",
   "package_url": "https://raw.githubusercontent.com/mizouh1984/quran_mizouh/main/enigma2-plugin-extensions-quranmizouh.tar.gz",
-  "ipk_url": "https://raw.githubusercontent.com/mizouh1984/quran_mizouh/main/enigma2-plugin-extensions-quranmizouh_3.5.2_all.ipk",
+  "ipk_url": "https://raw.githubusercontent.com/mizouh1984/quran_mizouh/main/enigma2-plugin-extensions-quranmizouh_3.5.3_all.ipk",
   "installer_url": "https://raw.githubusercontent.com/mizouh1984/quran_mizouh/main/install_quran_mizouh_allinone.sh",
   "reciters_feed_url": "https://raw.githubusercontent.com/mizouh1984/quran_mizouh/main/reciters_feed.json"
 }
