@@ -1,13 +1,13 @@
 {
   "plugin": "QuranMizouh",
   "name": "قارئ القرآن - mizouh المتميز",
-  "version": "3.5.1",
+  "version": "3.5.2",
   "release_date": "2026-12-02",
   "force_auto_update": false,
-  "changelog_ar": "الإصدار 3.5.1: إصلاح الشاشة الزرقاء عند الضغط على أزرار الأرقام (0، 1، 2، 3، 4) في الريموت، وتأمين شاشة مقارنة التفاسير (ابن كثير / السعدي) عبر مؤقت الخيط الرئيسي eTimer، مع كامل ميزات v3.5.0 (اختبار الحفظ، دليل التجويد الصوتي، المتشابهات 🔗، بطاقة هوية السورة).",
-  "changelog_en": "v3.5.1: Fixed Enigma2 crash (Blue Screen) when pressing numeric keys 0-4 on remote, hardened Split-Screen Tafsir with main-thread eTimer updates, plus all v3.5.0 features (Recitation Quiz, Tajweed Guide, Mutashabihat Alert, Surah Identity Card).",
+  "changelog_ar": "الإصدار 3.5.2: تسريع فائق للتنقل بين السور (عدم تحديث المصحف أو التفسير أثناء التمرير حتى الضغط على OK)، إصلاح جذري لانقطاع السور قبل نهايتها وتخطي السور القصيرة مثل الضحى بعد كلمة واحدة عبر التحقق الذكي من نهاية الصوت، وإظهار صفحة المصحف فوراً عند اختيار السورة أو الانتقال للتالية.",
+  "changelog_en": "v3.5.2: Zero-lag Surah list scrolling (no Mushaf/Tafsir updates until OK is pressed), fixed short-Surah rapid skipping (e.g., Ad-Duha) and premature Surah cut-offs with verified EOF confirmation, and fixed Mushaf page display lag on Surah selection and auto-advance.",
   "package_url": "https://raw.githubusercontent.com/mizouh1984/quran_mizouh/main/enigma2-plugin-extensions-quranmizouh.tar.gz",
-  "ipk_url": "https://raw.githubusercontent.com/mizouh1984/quran_mizouh/main/enigma2-plugin-extensions-quranmizouh_3.5.1_all.ipk",
+  "ipk_url": "https://raw.githubusercontent.com/mizouh1984/quran_mizouh/main/enigma2-plugin-extensions-quranmizouh_3.5.2_all.ipk",
   "installer_url": "https://raw.githubusercontent.com/mizouh1984/quran_mizouh/main/install_quran_mizouh_allinone.sh",
   "reciters_feed_url": "https://raw.githubusercontent.com/mizouh1984/quran_mizouh/main/reciters_feed.json"
 }
