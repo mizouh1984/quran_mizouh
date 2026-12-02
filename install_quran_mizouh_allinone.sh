@@ -1,6 +1,6 @@
 #!/bin/sh
 # =========================================================================
-# قارئ القرآن - mizouh المتميز (الإصدار v3.4.0) - ملف تثبيت شامل (All-in-One)
+# قارئ القرآن - mizouh المتميز (الإصدار v3.5.0) - ملف تثبيت شامل (All-in-One)
 # مستودع التحديث التلقائي: https://github.com/mizouh1984/quran_mizouh
 # متوافق مع OpenATV / OpenPLi / OpenBH / EGAMI / Pure2 / VTi / DreamOS
 # =========================================================================
@@ -16,7 +16,7 @@ if [ -n "$FREE_KB" ] && [ "$FREE_KB" -lt "$MIN_FREE_KB" ] 2>/dev/null; then
     exit 1
 fi
 
-echo ">>> جارٍ تثبيت قارئ القرآن - mizouh المتميز (الإصدار v3.4.0)..."
+echo ">>> جارٍ تثبيت قارئ القرآن - mizouh المتميز (الإصدار v3.5.0)..."
 rm -rf "$PLUGIN_DIR"
 mkdir -p "$PLUGIN_DIR/locale"
 
@@ -24,7 +24,7 @@ cat << 'QURAN_MIZOUH_EOF' > "/usr/lib/enigma2/python/Plugins/Extensions/QuranMiz
 # -*- coding: utf-8 -*-
 """
 قارئ القرآن - mizouh المتميز (Quran Reader - mizouh Al-Mutamayiz)
-Enigma2 FullHD (1920x1080) Plugin v3.4.0
+Enigma2 FullHD (1920x1080) Plugin v3.5.0
 Performance & Control Architecture:
   1. Double-Buffered Instant Mushaf Page Flipping (< 2ms): Secondary ePicLoad pre-decodes next page in RAM + configurable 2.0s anticipation
   2. Ultra-Fast O(log N) Bisect Recitation Sync (150ms timer, < 0.05ms CPU per tick) + Page-Only fast path (zero ScrollLabel reflow)
@@ -304,11 +304,16 @@ class QuranMizouhMainScreen(Screen):
             -1,
         )
 
-        # Quick numeric shortcut: 0 toggles Real Mushaf Image <-> Text mode directly
+        # Quick numeric shortcuts:
+        # 0 = Mushaf Image/Text | 1 = Split-Screen Tafsir | 2 = Recitation Quiz | 3 = Mutashabihat | 4 = Tajweed Guide
         self["num_actions"] = NumberActionMap(
             ["NumberActions"],
             {
                 "0": self.toggle_mushaf_mode_quick,
+                "1": self.open_split_tafsir,
+                "2": self.open_recitation_quiz,
+                "3": self.show_mutashabihat_alert,
+                "4": self.show_tajweed_guide,
             },
             -1,
         )
@@ -792,9 +797,14 @@ class QuranMizouhMainScreen(Screen):
         self.current_page = new_page
 
         surah_meta = SURAHS_LIST[self.current_surah - 1]
-        self["surah_banner"].setText(f"سورة {surah_meta['name_ar']}  ·  آية {ayah['num']}  ·  صفحة {self.current_page}")
+        mut_matches = self.api.get_mutashabihat(self.current_surah, ayah["num"])
+        mut_badge = "  ·  🔗 متشابهات [3]" if mut_matches else ""
+        self["surah_banner"].setText(
+            f"سورة {surah_meta['name_ar']}  ·  آية {ayah['num']}  ·  صفحة {self.current_page}{mut_badge}"
+        )
         self["active_ayah_label"].setText(f"{ayah['text']} ۝{ayah['num']}")
-        self["tafsir_text"].setText(f"التفسير:\n{tafsir['text']}")
+        tajweed_strip = "التجويد [4]: 🔴مد · 🟢غنة · 🔵قلقلة · 🟣إدغام"
+        self["tafsir_text"].setText(f"التفسير (للمقارنة اضغط [1]):\n{tafsir['text']}\n\n{tajweed_strip}")
         if self.show_mushaf and self.mushaf_mode == "image" and page_changed:
             self.render_mushaf_page_image(self.current_page, force=force_page_reload)
 
@@ -1123,29 +1133,49 @@ class QuranMizouhMainScreen(Screen):
         self.active_pane = "surahs"
         self._update_pane_focus_ui(announce=True)
 
+    def _preview_highlighted_surah_card(self):
+        """Displays Surah Identity Card (بطاقة هوية السورة) live as user navigates Surahs before opening."""
+        sel = self["surah_list"].getCurrent()
+        if not sel or len(sel) < 2:
+            return
+        s = sel[1]
+        card_text = (
+            f"بطاقة هوية سورة {s['name_ar']} ({s.get('type', '')} · ترتيب النزول #{s.get('rev_order', s['number'])} · {s['ayahs']} آية)\n"
+            f"سبب التسمية: {s.get('reason', '')}\n"
+            f"المحور الرئيسي: {s.get('theme', '')}"
+        )
+        self["tafsir_text"].setText(card_text)
+        self["status_bar"].setText(
+            f"هوية سورة {s['name_ar']}: {s.get('type', '')} · نزول #{s.get('rev_order', s['number'])} · {s['ayahs']} آية · OK للفتح"
+        )
+
     def move_up(self):
         if self.active_pane == "reciters":
             self["reciter_list"].up()
         else:
             self["surah_list"].up()
+            self._preview_highlighted_surah_card()
 
     def move_down(self):
         if self.active_pane == "reciters":
             self["reciter_list"].down()
         else:
             self["surah_list"].down()
+            self._preview_highlighted_surah_card()
 
     def move_page_up(self):
         if self.active_pane == "reciters":
             self["reciter_list"].pageUp()
         else:
             self["surah_list"].pageUp()
+            self._preview_highlighted_surah_card()
 
     def move_page_down(self):
         if self.active_pane == "reciters":
             self["reciter_list"].pageDown()
         else:
             self["surah_list"].pageDown()
+            self._preview_highlighted_surah_card()
 
     def on_ok(self):
         if self.active_pane == "reciters":
@@ -1212,9 +1242,84 @@ class QuranMizouhMainScreen(Screen):
             surah_name,
         )
 
+    def open_split_tafsir(self):
+        """Key 1 / MENU: Opens side-by-side Split-Screen Tafsir (Al-Muyassar vs Ibn Kathir / Al-Sa'di)."""
+        if not self.ayahs_data:
+            self["status_bar"].setText("انتظر اكتمال تحميل السورة...")
+            return
+        self.session.open(
+            SplitTafsirScreen,
+            self.api,
+            self.current_surah,
+            self.current_ayah,
+            self.ayahs_data,
+            self.tafsirs_data,
+        )
+
+    def open_recitation_quiz(self):
+        """Key 2 / MENU: Opens Family Recitation & Memorization Quiz (OK reveals & plays Ayah)."""
+        if not self.ayahs_data:
+            self["status_bar"].setText("انتظر اكتمال تحميل السورة...")
+            return
+        if self.play_state == "playing":
+            self.pause_recitation()
+        self.session.open(
+            RecitationQuizScreen,
+            self.api,
+            self.current_surah,
+            self.ayahs_data,
+            self.current_reciter,
+        )
+
+    def show_mutashabihat_alert(self):
+        """Key 3 / MENU: Displays similar verses (المتشابهات اللفظية) across other Surahs for Hifz."""
+        info = self.api.get_mutashabihat(self.current_surah, self.current_ayah)
+        if not info:
+            self.session.open(
+                MessageBox,
+                "لا توجد متشابهات لفظية مسجلة لهذه الآية، سيظهر رمز 🔗 تلقائياً عند وجود نظير متشابه.",
+                MessageBox.TYPE_INFO,
+                timeout=4,
+            )
+            return
+        lines = [f"🔗 {info['title']}\n"]
+        for m in info["others"]:
+            lines.append(f"• سورة {m['name']} (آية {m['ayah']}):\n{m['text']}\n({m['note']})\n")
+        self.session.open(MessageBox, "\n".join(lines), MessageBox.TYPE_INFO)
+
+    def show_tajweed_guide(self):
+        """Key 4 / MENU: Interactive Tajweed Color Guide with playable Al-Husary audio clips."""
+        rules = [
+            ("🔴 المدّ (4-6 حركات) — مثال: ولا الضالين (الفاتحة: 7)", 7),
+            ("🟢 الغُنّة والإخفاء (حركتان) — مثال: إنا أعطيناك الكوثر (الكوثر: 1)", 6205),
+            ("🔵 القلقلة (قطب جد) — مثال: قل أعوذ برب الفلق (الفلق: 1)", 6226),
+            ("🟣 الإدغام (يرملون) — مثال: ولم يكن له كفوا أحد (الإخلاص: 4)", 6225),
+            ("🩵 الإقلاب (نْ + ب) — مثال: من بعد ما جاءتهم البينات (البينة: 4)", 6134),
+            ("🟠 علامات الوقف (قلى/صلى/ج) — مثال: ذلك الكتاب لا ريب فيه (البقرة: 2)", 9),
+        ]
+        from Screens.ChoiceBox import ChoiceBox
+        def _on_tajweed_pick(choice):
+            if choice:
+                url = f"https://cdn.islamic.network/quran/audio/128/ar.husary/{choice[1]}.mp3"
+                sref = eServiceReference(4097, 0, url)
+                sref.setName("مثال تجويد - الحصري")
+                self.session.nav.stopService()
+                self.session.nav.playService(sref)
+                self["status_bar"].setText(f"▶ تشغيل مثال التجويد: {choice[0][:48]}")
+        self.session.openWithCallback(_on_tajweed_pick, ChoiceBox, title="دليل التجويد البصري التفاعلي (اختر حكماً لسماع مثال)", list=rules)
+
     def _on_menu_closed(self, action=None):
         if action == "download_offline":
             self.start_background_download()
+            return
+        if action == "split_tafsir":
+            self.open_split_tafsir()
+            return
+        if action == "recitation_quiz":
+            self.open_recitation_quiz()
+            return
+        if action == "tajweed_guide":
+            self.show_tajweed_guide()
             return
         if action == "update_plugin":
             self.check_update_now()
@@ -1322,9 +1427,24 @@ class QuranMizouhMenuScreen(ConfigListScreen, Screen):
             f"⬇ تحميل سورة ({current_surah_name}) للاستماع بدون إنترنت",
             ConfigNothing(),
         )
+        self._split_tafsir_entry = getConfigListEntry(
+            "📖 مقارنة التفاسير جنباً إلى جنب (الميسر مقابل ابن كثير / السعدي) [زر 1]",
+            ConfigNothing(),
+        )
+        self._quiz_entry = getConfigListEntry(
+            "🎯 مُصحّح التلاوة واختبار الحفظ للعائلة والأبناء [زر 2]",
+            ConfigNothing(),
+        )
+        self._tajweed_entry = getConfigListEntry(
+            "🎨 دليل التجويد البصري التفاعلي مع أمثلة صوتية [زر 4]",
+            ConfigNothing(),
+        )
 
         entries = [
             self._download_entry,
+            self._split_tafsir_entry,
+            self._quiz_entry,
+            self._tajweed_entry,
             getConfigListEntry("سرعة قلب صفحة المصحف مع القارئ", config.plugins.quranmizouh.page_turn_lead),
             getConfigListEntry("مظهر الواجهة (السكين / Skin)", config.plugins.quranmizouh.skin_theme),
             getConfigListEntry("التحديث التلقائي الدوري عبر GitHub", config.plugins.quranmizouh.auto_update),
@@ -1340,7 +1460,7 @@ class QuranMizouhMenuScreen(ConfigListScreen, Screen):
 
         self["menu_title"] = Label(f"قائمة قارئ القرآن - mizouh المتميز   ·   الإصدار v{PLUGIN_VERSION}")
         self["repo_info"] = Label(f"مستودع التحديثات: github.com/{GITHUB_USER}/{GITHUB_REPO}")
-        self["update_status"] = Label("OK على الخيار الأول للتحميل بدون إنترنت · الأخضر لتطبيق السكين · الأصفر للتحديث من GitHub")
+        self["update_status"] = Label("OK لتشغيل الخيار · الأخضر لتطبيق السكين · الأصفر للتحديث من GitHub")
         self["btn_red"] = Label("إغلاق")
         self["btn_green"] = Label("حفظ وتطبيق السكين")
         self["btn_yellow"] = Label("تحديث البلوجن من GitHub")
@@ -1361,6 +1481,15 @@ class QuranMizouhMenuScreen(ConfigListScreen, Screen):
         if cur is self._download_entry:
             self.close("download_offline")
             return
+        if cur is self._split_tafsir_entry:
+            self.close("split_tafsir")
+            return
+        if cur is self._quiz_entry:
+            self.close("recitation_quiz")
+            return
+        if cur is self._tajweed_entry:
+            self.close("tajweed_guide")
+            return
         self.save_settings()
 
     def save_settings(self):
@@ -1375,6 +1504,150 @@ class QuranMizouhMenuScreen(ConfigListScreen, Screen):
 
     def trigger_reciters_update(self):
         self.close("update_reciters")
+
+
+class SplitTafsirScreen(Screen):
+    """Side-by-Side Split-Screen Tafsir: Right = Al-Muyassar | Left = Ibn Kathir / Al-Sa'di with synced scroll."""
+    skin = """
+    <screen name="SplitTafsirScreen" position="center,center" size="1760,940" title="مقارنة التفاسير جنباً إلى جنب" backgroundColor="#0A1210">
+        <widget name="header" position="30,18" size="1700,48" font="Regular;30" halign="center" foregroundColor="#E5C267" backgroundColor="#111C19" />
+        <widget name="col_right_title" position="900,80" size="830,38" font="Regular;24" halign="center" foregroundColor="#D4AF37" backgroundColor="#14211D" />
+        <widget name="col_left_title" position="30,80" size="830,38" font="Regular;24" halign="center" foregroundColor="#6EE7B7" backgroundColor="#14211D" />
+        <widget name="col_right" position="900,126" size="830,730" font="Regular;24" foregroundColor="#F1EFE9" backgroundColor="#0E1714" />
+        <widget name="col_left" position="30,126" size="830,730" font="Regular;24" foregroundColor="#DCE6E1" backgroundColor="#0E1714" />
+        <widget name="footer" position="30,872" size="1700,46" font="Regular;22" halign="center" foregroundColor="#B7C9C2" backgroundColor="#101A17" />
+    </screen>
+    """
+
+    def __init__(self, session, api, surah_num, ayah_num, ayahs_data, tafsirs_data):
+        Screen.__init__(self, session)
+        self.api = api
+        self.surah_num = surah_num
+        self.ayah_idx = max(0, min(len(ayahs_data) - 1, ayah_num - 1))
+        self.ayahs_data = ayahs_data
+        self.tafsirs_data = tafsirs_data
+        self.secondary_mode = "ibn-kathir"
+        self.secondary_map = {}
+
+        surah_name = SURAHS_LIST[surah_num - 1]["name_ar"]
+        self["header"] = Label(f"مقارنة التفاسير جنباً إلى جنب — سورة {surah_name}")
+        self["col_right_title"] = Label("التفسير الميسر (للربط السريع)")
+        self["col_left_title"] = Label("تفسير ابن كثير (للتوسع)")
+        self["col_right"] = ScrollLabel("جارٍ التحميل...")
+        self["col_left"] = ScrollLabel("جارٍ تحميل تفسير ابن كثير...")
+        self["footer"] = Label("▲▼ تمرير متزامن للعمودين  ·  ◀▶ الآية السابقة/التالية  ·  أزرق: تبديل ابن كثير / السعدي  ·  EXIT إغلاق")
+
+        self["actions"] = ActionMap(["OkCancelActions", "DirectionActions", "ColorActions"], {
+            "cancel": self.close,
+            "up": self.sync_page_up,
+            "down": self.sync_page_down,
+            "left": self.next_ayah,
+            "right": self.prev_ayah,
+            "blue": self.toggle_secondary,
+        }, -2)
+
+        self.onLayoutFinish.append(self.load_secondary)
+
+    def load_secondary(self):
+        label = "تفسير ابن كثير (للتوسع)" if self.secondary_mode == "ibn-kathir" else "تفسير السعدي (للتوسع)"
+        self["col_left_title"].setText(label)
+        self["col_left"].setText(f"جارٍ تحميل {label}...")
+        def _worker():
+            self.secondary_map = self.api.fetch_secondary_tafsir(self.surah_num, self.secondary_mode)
+            self.render_current()
+        threading.Thread(target=_worker, daemon=True).start()
+        self.render_current()
+
+    def render_current(self):
+        a = self.ayahs_data[self.ayah_idx]
+        t_muyassar = self.tafsirs_data[self.ayah_idx]["text"] if self.ayah_idx < len(self.tafsirs_data) else ""
+        t_deep = self.secondary_map.get(a["num"], "جارٍ التحميل أو يرتبط بالمقطع المجاور...")
+        self["col_right"].setText(f"آية {a['num']}:\n{a['text']}\n\n{t_muyassar}")
+        self["col_left"].setText(f"آية {a['num']}:\n{t_deep}")
+
+    def sync_page_up(self):
+        self["col_right"].pageUp()
+        self["col_left"].pageUp()
+
+    def sync_page_down(self):
+        self["col_right"].pageDown()
+        self["col_left"].pageDown()
+
+    def next_ayah(self):
+        if self.ayah_idx < len(self.ayahs_data) - 1:
+            self.ayah_idx += 1
+            self.render_current()
+
+    def prev_ayah(self):
+        if self.ayah_idx > 0:
+            self.ayah_idx -= 1
+            self.render_current()
+
+    def toggle_secondary(self):
+        self.secondary_mode = "saadi" if self.secondary_mode == "ibn-kathir" else "ibn-kathir"
+        self.load_secondary()
+
+
+class RecitationQuizScreen(Screen):
+    """Family & Kids Recitation Quiz: hides Ayah ending until OK is pressed to reveal and hear reciter."""
+    skin = """
+    <screen name="RecitationQuizScreen" position="center,center" size="1500,760" title="مُصحّح التلاوة واختبار الحفظ" backgroundColor="#0A1210">
+        <widget name="quiz_header" position="40,24" size="1420,48" font="Regular;30" halign="center" foregroundColor="#E5C267" backgroundColor="#111C19" />
+        <widget name="quiz_prompt" position="60,110" size="1380,260" font="Regular;36" halign="center" valign="center" foregroundColor="#F7F1DF" backgroundColor="#0E1714" />
+        <widget name="quiz_answer" position="60,400" size="1380,220" font="Regular;32" halign="center" valign="center" foregroundColor="#6EE7B7" backgroundColor="#11201B" />
+        <widget name="quiz_footer" position="40,660" size="1420,56" font="Regular;24" halign="center" foregroundColor="#D4AF37" backgroundColor="#101A17" />
+    </screen>
+    """
+
+    def __init__(self, session, api, surah_num, ayahs_data, reciter):
+        Screen.__init__(self, session)
+        self.api = api
+        self.surah_num = surah_num
+        self.ayahs_data = ayahs_data
+        self.reciter = reciter
+        self.revealed = False
+        self.current_ayah = ayahs_data[0]
+        self.surah_name = SURAHS_LIST[surah_num - 1]["name_ar"]
+
+        self["quiz_header"] = Label(f"مُصحّح التلاوة واختبار الحفظ — سورة {self.surah_name}")
+        self["quiz_prompt"] = Label("")
+        self["quiz_answer"] = Label("")
+        self["quiz_footer"] = Label("اضغط OK لإظهار الإجابة وسماعها بصوت القارئ  ·  أخضر: السؤال التالي  ·  EXIT إغلاق")
+
+        self["actions"] = ActionMap(["OkCancelActions", "ColorActions"], {
+            "ok": self.on_ok,
+            "green": self.next_question,
+            "cancel": self.exit_quiz,
+        }, -2)
+
+        self.onLayoutFinish.append(self.next_question)
+
+    def next_question(self):
+        import random
+        self.revealed = False
+        eligible = [a for a in self.ayahs_data if len(a["text"].split()) >= 3] or self.ayahs_data
+        self.current_ayah = random.choice(eligible)
+        words = self.current_ayah["text"].split()
+        cut = max(1, int(len(words) * 0.45))
+        shown = " ".join(words[:cut])
+        self["quiz_prompt"].setText(f"آية ({self.current_ayah['num']}):\n{shown}  [ ••••• ؟ ••••• ]")
+        self["quiz_answer"].setText("أكمل الآية من حفظك ثم اضغط زر OK للتحقق وسماع القارئ")
+
+    def on_ok(self):
+        if self.revealed:
+            self.next_question()
+            return
+        self.revealed = True
+        self["quiz_answer"].setText(f"الإجابة الصحيحة:\n{self.current_ayah['text']}")
+        url = self.api.build_single_ayah_audio_url(self.surah_num, self.current_ayah["num"])
+        sref = eServiceReference(4097, 0, url)
+        sref.setName(f"سورة {self.surah_name} - آية {self.current_ayah['num']}")
+        self.session.nav.stopService()
+        self.session.nav.playService(sref)
+
+    def exit_quiz(self):
+        self.session.nav.stopService()
+        self.close()
 
 
 def main(session, **kwargs):
@@ -1751,7 +2024,7 @@ cat << 'QURAN_MIZOUH_EOF' > "/usr/lib/enigma2/python/Plugins/Extensions/QuranMiz
 # -*- coding: utf-8 -*-
 # الإصدار الرسمي وإعدادات مستودع التحديث التلقائي عبر GitHub
 
-PLUGIN_VERSION = "3.4.0"
+PLUGIN_VERSION = "3.5.0"
 GITHUB_USER = "mizouh1984"
 GITHUB_REPO = "quran_mizouh"
 GITHUB_BRANCH = "main"
@@ -1776,120 +2049,120 @@ PLUGIN_DIR = os.path.dirname(os.path.abspath(__file__))
 CATALOG_FILE = os.path.join(PLUGIN_DIR, "reciters_feed.json")
 
 SURAHS_LIST = [
-    {"number": 1, "name_ar": "الفاتحة", "ayahs": 7, "page": 1},
-    {"number": 2, "name_ar": "البقرة", "ayahs": 286, "page": 2},
-    {"number": 3, "name_ar": "آل عمران", "ayahs": 200, "page": 50},
-    {"number": 4, "name_ar": "النساء", "ayahs": 176, "page": 77},
-    {"number": 5, "name_ar": "المائدة", "ayahs": 120, "page": 106},
-    {"number": 6, "name_ar": "الأنعام", "ayahs": 165, "page": 128},
-    {"number": 7, "name_ar": "الأعراف", "ayahs": 206, "page": 151},
-    {"number": 8, "name_ar": "الأنفال", "ayahs": 75, "page": 177},
-    {"number": 9, "name_ar": "التوبة", "ayahs": 129, "page": 187},
-    {"number": 10, "name_ar": "يونس", "ayahs": 109, "page": 208},
-    {"number": 11, "name_ar": "هود", "ayahs": 123, "page": 221},
-    {"number": 12, "name_ar": "يوسف", "ayahs": 111, "page": 235},
-    {"number": 13, "name_ar": "الرعد", "ayahs": 43, "page": 249},
-    {"number": 14, "name_ar": "إبراهيم", "ayahs": 52, "page": 255},
-    {"number": 15, "name_ar": "الحجر", "ayahs": 99, "page": 262},
-    {"number": 16, "name_ar": "النحل", "ayahs": 128, "page": 267},
-    {"number": 17, "name_ar": "الإسراء", "ayahs": 111, "page": 282},
-    {"number": 18, "name_ar": "الكهف", "ayahs": 110, "page": 293},
-    {"number": 19, "name_ar": "مريم", "ayahs": 98, "page": 305},
-    {"number": 20, "name_ar": "طه", "ayahs": 135, "page": 312},
-    {"number": 21, "name_ar": "الأنبياء", "ayahs": 112, "page": 322},
-    {"number": 22, "name_ar": "الحج", "ayahs": 78, "page": 332},
-    {"number": 23, "name_ar": "المؤمنون", "ayahs": 118, "page": 342},
-    {"number": 24, "name_ar": "النور", "ayahs": 64, "page": 350},
-    {"number": 25, "name_ar": "الفرقان", "ayahs": 77, "page": 359},
-    {"number": 26, "name_ar": "الشعراء", "ayahs": 227, "page": 367},
-    {"number": 27, "name_ar": "النمل", "ayahs": 93, "page": 377},
-    {"number": 28, "name_ar": "القصص", "ayahs": 88, "page": 385},
-    {"number": 29, "name_ar": "العنكبوت", "ayahs": 69, "page": 396},
-    {"number": 30, "name_ar": "الروم", "ayahs": 60, "page": 404},
-    {"number": 31, "name_ar": "لقمان", "ayahs": 34, "page": 411},
-    {"number": 32, "name_ar": "السجدة", "ayahs": 30, "page": 415},
-    {"number": 33, "name_ar": "الأحزاب", "ayahs": 73, "page": 418},
-    {"number": 34, "name_ar": "سبأ", "ayahs": 54, "page": 428},
-    {"number": 35, "name_ar": "فاطر", "ayahs": 45, "page": 434},
-    {"number": 36, "name_ar": "يس", "ayahs": 83, "page": 440},
-    {"number": 37, "name_ar": "الصافات", "ayahs": 182, "page": 446},
-    {"number": 38, "name_ar": "ص", "ayahs": 88, "page": 453},
-    {"number": 39, "name_ar": "الزمر", "ayahs": 75, "page": 458},
-    {"number": 40, "name_ar": "غافر", "ayahs": 85, "page": 467},
-    {"number": 41, "name_ar": "فصلت", "ayahs": 54, "page": 477},
-    {"number": 42, "name_ar": "الشورى", "ayahs": 53, "page": 483},
-    {"number": 43, "name_ar": "الزخرف", "ayahs": 89, "page": 489},
-    {"number": 44, "name_ar": "الدخان", "ayahs": 59, "page": 496},
-    {"number": 45, "name_ar": "الجاثية", "ayahs": 37, "page": 499},
-    {"number": 46, "name_ar": "الأحقاف", "ayahs": 35, "page": 502},
-    {"number": 47, "name_ar": "محمد", "ayahs": 38, "page": 507},
-    {"number": 48, "name_ar": "الفتح", "ayahs": 29, "page": 511},
-    {"number": 49, "name_ar": "الحجرات", "ayahs": 18, "page": 515},
-    {"number": 50, "name_ar": "ق", "ayahs": 45, "page": 518},
-    {"number": 51, "name_ar": "الذاريات", "ayahs": 60, "page": 520},
-    {"number": 52, "name_ar": "الطور", "ayahs": 49, "page": 523},
-    {"number": 53, "name_ar": "النجم", "ayahs": 62, "page": 526},
-    {"number": 54, "name_ar": "القمر", "ayahs": 55, "page": 528},
-    {"number": 55, "name_ar": "الرحمن", "ayahs": 78, "page": 531},
-    {"number": 56, "name_ar": "الواقعة", "ayahs": 96, "page": 534},
-    {"number": 57, "name_ar": "الحديد", "ayahs": 29, "page": 537},
-    {"number": 58, "name_ar": "المجادلة", "ayahs": 22, "page": 542},
-    {"number": 59, "name_ar": "الحشر", "ayahs": 24, "page": 545},
-    {"number": 60, "name_ar": "الممتحنة", "ayahs": 13, "page": 549},
-    {"number": 61, "name_ar": "الصف", "ayahs": 14, "page": 551},
-    {"number": 62, "name_ar": "الجمعة", "ayahs": 11, "page": 553},
-    {"number": 63, "name_ar": "المنافقون", "ayahs": 11, "page": 554},
-    {"number": 64, "name_ar": "التغابن", "ayahs": 18, "page": 556},
-    {"number": 65, "name_ar": "الطلاق", "ayahs": 12, "page": 558},
-    {"number": 66, "name_ar": "التحريم", "ayahs": 12, "page": 560},
-    {"number": 67, "name_ar": "الملك", "ayahs": 30, "page": 562},
-    {"number": 68, "name_ar": "القلم", "ayahs": 52, "page": 564},
-    {"number": 69, "name_ar": "الحاقة", "ayahs": 52, "page": 566},
-    {"number": 70, "name_ar": "المعارج", "ayahs": 44, "page": 568},
-    {"number": 71, "name_ar": "نوح", "ayahs": 28, "page": 570},
-    {"number": 72, "name_ar": "الجن", "ayahs": 28, "page": 572},
-    {"number": 73, "name_ar": "المزمل", "ayahs": 20, "page": 574},
-    {"number": 74, "name_ar": "المدثر", "ayahs": 56, "page": 575},
-    {"number": 75, "name_ar": "القيامة", "ayahs": 40, "page": 577},
-    {"number": 76, "name_ar": "الإنسان", "ayahs": 31, "page": 578},
-    {"number": 77, "name_ar": "المرسلات", "ayahs": 50, "page": 580},
-    {"number": 78, "name_ar": "النبأ", "ayahs": 40, "page": 582},
-    {"number": 79, "name_ar": "النازعات", "ayahs": 46, "page": 583},
-    {"number": 80, "name_ar": "عبس", "ayahs": 42, "page": 585},
-    {"number": 81, "name_ar": "التكوير", "ayahs": 29, "page": 586},
-    {"number": 82, "name_ar": "الانفطار", "ayahs": 19, "page": 587},
-    {"number": 83, "name_ar": "المطففين", "ayahs": 36, "page": 587},
-    {"number": 84, "name_ar": "الانشقاق", "ayahs": 25, "page": 589},
-    {"number": 85, "name_ar": "البروج", "ayahs": 22, "page": 590},
-    {"number": 86, "name_ar": "الطارق", "ayahs": 17, "page": 591},
-    {"number": 87, "name_ar": "الأعلى", "ayahs": 19, "page": 591},
-    {"number": 88, "name_ar": "الغاشية", "ayahs": 26, "page": 592},
-    {"number": 89, "name_ar": "الفجر", "ayahs": 30, "page": 593},
-    {"number": 90, "name_ar": "البلد", "ayahs": 20, "page": 594},
-    {"number": 91, "name_ar": "الشمس", "ayahs": 15, "page": 595},
-    {"number": 92, "name_ar": "الليل", "ayahs": 21, "page": 595},
-    {"number": 93, "name_ar": "الضحى", "ayahs": 11, "page": 596},
-    {"number": 94, "name_ar": "الشرح", "ayahs": 8, "page": 596},
-    {"number": 95, "name_ar": "التين", "ayahs": 8, "page": 597},
-    {"number": 96, "name_ar": "العلق", "ayahs": 19, "page": 597},
-    {"number": 97, "name_ar": "القدر", "ayahs": 5, "page": 598},
-    {"number": 98, "name_ar": "البينة", "ayahs": 8, "page": 598},
-    {"number": 99, "name_ar": "الزلزلة", "ayahs": 8, "page": 599},
-    {"number": 100, "name_ar": "العاديات", "ayahs": 11, "page": 599},
-    {"number": 101, "name_ar": "القارعة", "ayahs": 11, "page": 600},
-    {"number": 102, "name_ar": "التكاثر", "ayahs": 8, "page": 600},
-    {"number": 103, "name_ar": "العصر", "ayahs": 3, "page": 601},
-    {"number": 104, "name_ar": "الهمزة", "ayahs": 9, "page": 601},
-    {"number": 105, "name_ar": "الفيل", "ayahs": 5, "page": 601},
-    {"number": 106, "name_ar": "قريش", "ayahs": 4, "page": 602},
-    {"number": 107, "name_ar": "الماعون", "ayahs": 7, "page": 602},
-    {"number": 108, "name_ar": "الكوثر", "ayahs": 3, "page": 602},
-    {"number": 109, "name_ar": "الكافرون", "ayahs": 6, "page": 603},
-    {"number": 110, "name_ar": "النصر", "ayahs": 3, "page": 603},
-    {"number": 111, "name_ar": "المسد", "ayahs": 5, "page": 603},
-    {"number": 112, "name_ar": "الإخلاص", "ayahs": 4, "page": 604},
-    {"number": 113, "name_ar": "الفلق", "ayahs": 5, "page": 604},
-    {"number": 114, "name_ar": "الناس", "ayahs": 6, "page": 604},
+    {"number": 1, "name_ar": "الفاتحة", "ayahs": 7, "page": 1, "type": "مكية", "rev_order": 5, "reason": "سُمّيت الفاتحة لافتتاح القرآن الكريم بها وافتتاح الصلاة بقراءتها.", "theme": "إخلاص العبادة والاستعانة بالله وطلب الهداية إلى الصراط المستقيم."},
+    {"number": 2, "name_ar": "البقرة", "ayahs": 286, "page": 2, "type": "مدنية", "rev_order": 87, "reason": "لذكر قصة بقرة بني إسرائيل التي أمرهم الله بذبحها لكشف قاتل النفس.", "theme": "الاستخلاف في الأرض ومنهج الأمة المسلمة في العقيدة والتشريع والعبادات والمعاملات."},
+    {"number": 3, "name_ar": "آل عمران", "ayahs": 200, "page": 50, "type": "مدنية", "rev_order": 89, "reason": "لذكر قصة آل عمران وميلاد مريم وعيسى عليهما السلام وفضلهم.", "theme": "الثبات على الحق ووحدة الصف أمام الشبهات الفكرية والابتلاءات الميدانية."},
+    {"number": 4, "name_ar": "النساء", "ayahs": 176, "page": 77, "type": "مدنية", "rev_order": 92, "reason": "لكثرة ما ورد فيها من أحكام تخص النساء والأسرة والمواريث والعدل الاجتماعي.", "theme": "إقامة العدل والرحمة بالضعفاء وحفظ حقوق الأسرة والمرأة واليتامى."},
+    {"number": 5, "name_ar": "المائدة", "ayahs": 120, "page": 106, "type": "مدنية", "rev_order": 112, "reason": "لذكر معجزة المائدة التي سألها الحواريون من نبي الله عيسى عليه السلام.", "theme": "الوفاء بالعقود والعهود وإكمال الشريعة والالتزام بأحكام الحلال والحرام."},
+    {"number": 6, "name_ar": "الأنعام", "ayahs": 165, "page": 128, "type": "مكية", "rev_order": 55, "reason": "لورود ذكر الأنعام وإبطال عقائد الجاهلية وتشريعاتهم الباطلة فيها.", "theme": "تقرير التوحيد الخالص وإقامة البراهين العقلية والكونية على ربوبية الله."},
+    {"number": 7, "name_ar": "الأعراف", "ayahs": 206, "page": 151, "type": "مكية", "rev_order": 39, "reason": "لذكر أصحاب الأعراف الواقفين على السور بين الجنة والنار يوم القيامة.", "theme": "الصراع الأزلي بين الحق والباطل وحسم الموقف باتباع الوحي والرسل."},
+    {"number": 8, "name_ar": "الأنفال", "ayahs": 75, "page": 177, "type": "مدنية", "rev_order": 88, "reason": "لاستهلالها بسؤال الصحابة عن الأنفال (غنائم غزوة بدر) وبيان حكمها.", "theme": "قوانين النصر الإلهي والأخذ بالأسباب مع التوكل الصادق على الله."},
+    {"number": 9, "name_ar": "التوبة", "ayahs": 129, "page": 187, "type": "مدنية", "rev_order": 113, "reason": "لإعلان توبة الله على المؤمنين الصادقين وعلى الثلاثة الذين خُلّفوا في تبوك.", "theme": "البراءة من المشركين وفضح المنافقين وبيان باب التوبة والصدق مع الله."},
+    {"number": 10, "name_ar": "يونس", "ayahs": 109, "page": 208, "type": "مكية", "rev_order": 51, "reason": "لذكر قصة قوم نبي الله يونس عليه السلام الذين آمنوا فكشف الله عنهم العذاب.", "theme": "الإيمان بقضاء الله وقدره وحكمته في الوحي والنبوة والكون."},
+    {"number": 11, "name_ar": "هود", "ayahs": 123, "page": 221, "type": "مكية", "rev_order": 52, "reason": "لذكر قصة نبي الله هود عليه السلام مع قومه عاد في سياق قصص الأنبياء.", "theme": "الاستقامة والثبات على الدعوة في أشد ساعات الضيق والتمسك باليقين."},
+    {"number": 12, "name_ar": "يوسف", "ayahs": 111, "page": 235, "type": "مكية", "rev_order": 53, "reason": "لأنها خصصت لقصّة نبي الله يوسف عليه السلام كاملة في سياق واحد بديع.", "theme": "الثقة بتدبير الله اللطيف وأن العاقبة للصبر والتقوى والعفاف."},
+    {"number": 13, "name_ar": "الرعد", "ayahs": 43, "page": 249, "type": "مدنية", "rev_order": 96, "reason": "لذكر تسبيح الرعد بحمد الله في معرض آيات القدرة الإلهية في الكون.", "theme": "قوة الحق ورسوخه وزوال الباطل مهما علا، مع طمأنينة القلب بذكر الله."},
+    {"number": 14, "name_ar": "إبراهيم", "ayahs": 52, "page": 255, "type": "مكية", "rev_order": 72, "reason": "لذكر دعاء الخليل إبراهيم عليه السلام لأهله ومكة وشكره لنعم الله.", "theme": "شكر النعم والتحذير من كفرها وبيان أثر الكلمة الطيبة في الحياة."},
+    {"number": 15, "name_ar": "الحجر", "ayahs": 99, "page": 262, "type": "مكية", "rev_order": 54, "reason": "لذكر أصحاب الحِجر (قوم ثمود) ومساكنهم المنحوتة في الجبال.", "theme": "تعهد الله بحفظ القرآن الكريم وحفظ دينه رغم استهزاء المكذبين."},
+    {"number": 16, "name_ar": "النحل", "ayahs": 128, "page": 267, "type": "مكية", "rev_order": 70, "reason": "لذكر النحل وما أودع الله فيه من الوحي الفطري وإخراج الشفاء للناس.", "theme": "تعداد نعم الله الظاهرة والباطنة ووجوب شكر المنعم وتوحيده."},
+    {"number": 17, "name_ar": "الإسراء", "ayahs": 111, "page": 282, "type": "مكية", "rev_order": 50, "reason": "لافتتاحها بمعجزة الإسراء بالنبي ﷺ من المسجد الحرام إلى المسجد الأقصى.", "theme": "مكانة القرآن الكريم وبيان أصول الأخلاق وبر الوالدين وسنن صعود الأمم."},
+    {"number": 18, "name_ar": "الكهف", "ayahs": 110, "page": 293, "type": "مكية", "rev_order": 69, "reason": "لذكر قصة الفتية المؤمنين الذين أووا إلى الكهف فراراً بدينهم.", "theme": "العصمة من الفتن الأربع: فتنة الدين والمال والعلم والسلطة."},
+    {"number": 19, "name_ar": "مريم", "ayahs": 98, "page": 305, "type": "مكية", "rev_order": 44, "reason": "لذكر قصة السيدة مريم العذراء ومعجزة ولادة عيسى عليه السلام.", "theme": "توريث الدين والرحمة الإلهية التي تشمل الأنبياء والعباد الصالحين."},
+    {"number": 20, "name_ar": "طه", "ayahs": 135, "page": 312, "type": "مكية", "rev_order": 45, "reason": "لافتتاحها بالحرفين المقطّعين (طه) وخطاب الطمأنينة للنبي ﷺ.", "theme": "أن القرآن منهج للسعادة والسكينة وليس للشقاء، عبر قصة موسى عليه السلام."},
+    {"number": 21, "name_ar": "الأنبياء", "ayahs": 112, "page": 322, "type": "مكية", "rev_order": 73, "reason": "لاشتمالها على ذكر ستة عشر نبياً وبيان وحدة رسالتهم في التوحيد.", "theme": "اقتراب الحساب واستجابة الله لدعاء أنبيائه عند الكرب والشدائد."},
+    {"number": 22, "name_ar": "الحج", "ayahs": 78, "page": 332, "type": "مدنية", "rev_order": 103, "reason": "لذكر نداء إبراهيم عليه السلام بالناس للحج وبيان شعائر الله ومناسكه.", "theme": "تعظيم شعائر الله وتقوى القلوب والاستعداد لزلزلة الساعة."},
+    {"number": 23, "name_ar": "المؤمنون", "ayahs": 118, "page": 342, "type": "مكية", "rev_order": 74, "reason": "لافتتاحها ببشارة فلاح المؤمنين وذكر صفاتهم الأخلاقية والعبادية.", "theme": "صفات المؤمنين المفلحين وأسباب النجاة والرفعة في الدنيا والآخرة."},
+    {"number": 24, "name_ar": "النور", "ayahs": 64, "page": 350, "type": "مدنية", "rev_order": 102, "reason": "لورود آية النور العظيمة فيها ولأن تشريعاتها تنير المجتمع بالطهارة والعفاف.", "theme": "صيانة الأعراض وتطهير المجتمع وبناء البيوت على الآداب والاستئذان."},
+    {"number": 25, "name_ar": "الفرقان", "ayahs": 77, "page": 359, "type": "مكية", "rev_order": 42, "reason": "لافتتاحها بذكر الفرقان (القرآن) الذي يفرق بين الحق والباطل.", "theme": "الرد على شبهات المكذبين ورسم لوحة عباد الرحمن النموذجية."},
+    {"number": 26, "name_ar": "الشعراء", "ayahs": 227, "page": 367, "type": "مكية", "rev_order": 47, "reason": "لذكر الشعراء في ختامها وتفريق القرآن بين الوحي الإلهي وقول الشعراء.", "theme": "تسلية النبي ﷺ عبر سبع قصص للأنبياء تبرز نصر الله للمرسلين بقلب سليم."},
+    {"number": 27, "name_ar": "النمل", "ayahs": 93, "page": 377, "type": "مكية", "rev_order": 48, "reason": "لذكر قصة النملة التي أنذرت قومها عند مرور جيش سليمان عليه السلام.", "theme": "تفوق حضارة الإيمان والعلم وشكر النعمة كما تجلى في قصة سليمان وسبأ."},
+    {"number": 28, "name_ar": "القصص", "ayahs": 88, "page": 385, "type": "مكية", "rev_order": 49, "reason": "لورود لفظ القصص فيها وبسطها لتفاصيل نشأة موسى عليه السلام.", "theme": "الثقة بوعد الله للمستضعفين والتحذير من الطغيان بالمال (قارون) والسلطة (فرعون)."},
+    {"number": 29, "name_ar": "العنكبوت", "ayahs": 69, "page": 396, "type": "مكية", "rev_order": 85, "reason": "لضرب المثل بوهن بيت العنكبوت لمن يتخذ من دون الله أولياء.", "theme": "سُنّة الابتلاء لتمحيص صدق الإيمان والثبات والهجرة في سبيل الله."},
+    {"number": 30, "name_ar": "الروم", "ayahs": 60, "page": 404, "type": "مكية", "rev_order": 84, "reason": "لاستهلالها بنبوءة غلبة الروم للفرس في بضع سنين تحققاً لوعد الله.", "theme": "آيات الله في الأنفس والآفاق وإثبات صدق الوعد الإلهي والبعث."},
+    {"number": 31, "name_ar": "لقمان", "ayahs": 34, "page": 411, "type": "مكية", "rev_order": 57, "reason": "لذكر الحكيم لقمان ووصاياه التربوية الخالدة لابنه.", "theme": "أصول التربية الإيمانية والأخلاقية وبناء الشخصية المسلمة المتوازنة."},
+    {"number": 32, "name_ar": "السجدة", "ayahs": 30, "page": 415, "type": "مكية", "rev_order": 75, "reason": "لذكر سجود المؤمنين عند تذكيرهم بآيات الله ووجود سجدة التلاوة فيها.", "theme": "الخضوع لله وتجافي الجنوب عن المضاجع واليقين بالبعث واللقاء."},
+    {"number": 33, "name_ar": "الأحزاب", "ayahs": 73, "page": 418, "type": "مدنية", "rev_order": 90, "reason": "لذكر غزوة الأحزاب (الخندق) ونصر الله للمؤمنين بالريح والملائكة.", "theme": "التسليم المطلق لأمر الله ورسوله وتنظيم آداب المجتمع والأسرة النبوية."},
+    {"number": 34, "name_ar": "سبأ", "ayahs": 54, "page": 428, "type": "مكية", "rev_order": 58, "reason": "لذكر قصة مملكة سبأ باليمن وما حل بها حين كفرت بنعمة الله.", "theme": "مقارنة شكر النعمة (داود وسليمان) بكفر النعمة (سبأ) وعاقبة كل منهما."},
+    {"number": 35, "name_ar": "فاطر", "ayahs": 45, "page": 434, "type": "مكية", "rev_order": 43, "reason": "لافتتاحها بحمد الله فاطر السماوات والأرض وجاعل الملائكة رسلاً.", "theme": "تجديد النظرة لعظمة الخالق ورحمته التي لا يمسكها أحد عن عباده."},
+    {"number": 36, "name_ar": "يس", "ayahs": 83, "page": 440, "type": "مكية", "rev_order": 41, "reason": "لافتتاحها بالحرفين المقطعين (يس) وسميت قلب القرآن لعظم معانيها.", "theme": "إثبات الرسالة والبعث وإحياء القلوب والكون بقدرة (كن فيكون)."},
+    {"number": 37, "name_ar": "الصافات", "ayahs": 182, "page": 446, "type": "مكية", "rev_order": 56, "reason": "لقسم الله في مطلعها بالملائكة الصافّات في العبادة والطاعة.", "theme": "تنزيه الله عن الشريك وعرض نماذج الطاعة المطلقة كذبح إبراهيم لابنه."},
+    {"number": 38, "name_ar": "ص", "ayahs": 88, "page": 453, "type": "مكية", "rev_order": 38, "reason": "لافتتاحها بالحرف المقطع (ص) والقسم بالقرآن ذي الذكر.", "theme": "الإنابة والتوبة الصادقة عند الزلل كما في قصص داود وسليمان وأيوب."},
+    {"number": 39, "name_ar": "الزمر", "ayahs": 75, "page": 458, "type": "مكية", "rev_order": 59, "reason": "لذكر سوق أهل النار وأهل الجنة زمراً (جماعات) يوم القيامة.", "theme": "إخلاص الدين لله وحده وفتح باب الأمل والرحمة للتائبين."},
+    {"number": 40, "name_ar": "غافر", "ayahs": 85, "page": 467, "type": "مكية", "rev_order": 60, "reason": "لورود صفة (غافر الذنب) في مطلعها وتسمى أيضاً سورة المؤمن.", "theme": "نصرة الدعوة بالحكمة والشجاعة كما فعل مؤمن آل فرعون وفضل الدعاء."},
+    {"number": 41, "name_ar": "فصلت", "ayahs": 54, "page": 477, "type": "مكية", "rev_order": 61, "reason": "لذكر أن القرآن كتاب فُصّلت آياته قرآناً عربياً لقوم يعلمون.", "theme": "إعجاز القرآن وأثره في النفوس والاستقامة والدفع بالتي هي أحسن."},
+    {"number": 42, "name_ar": "الشورى", "ayahs": 53, "page": 483, "type": "مكية", "rev_order": 62, "reason": "لإبراز مبدأ الشورى كصفة أصيلة في المجتمع المؤمن (وأمرهم شورى بينهم).", "theme": "وحدة الوحي والدين والدعوة إلى الاجتماع ونبذ التفرق."},
+    {"number": 43, "name_ar": "الزخرف", "ayahs": 89, "page": 489, "type": "مكية", "rev_order": 63, "reason": "لبيان هوان زخرف الدنيا وزينتها المادية مقارنة بنعيم الآخرة.", "theme": "تصحيح موازين القيم وعدم الاغترار بالمظاهر والماديات الزائلة."},
+    {"number": 44, "name_ar": "الدخان", "ayahs": 59, "page": 496, "type": "مكية", "rev_order": 64, "reason": "لذكر آية الدخان الذي يغشى الناس إنذاراً للمكذبين.", "theme": "موعظة القلوب بليلة القدر المباركة وعاقبة استكبار الأمم السابقة."},
+    {"number": 45, "name_ar": "الجاثية", "ayahs": 37, "page": 499, "type": "مكية", "rev_order": 65, "reason": "لتصوير مشهد الأمم الجاثية على ركبها يوم القيامة عند عرض الكتاب.", "theme": "التفكر في آيات الكون والتحذير من اتباع الهوى والغرور بالدنيا."},
+    {"number": 46, "name_ar": "الأحقاف", "ayahs": 35, "page": 502, "type": "مكية", "rev_order": 66, "reason": "لذكر منازل قوم عاد بالأحقاف (الكثبان الرملية) وإنذار هود لهم.", "theme": "التحذير من العناد وتكذيب الحق مع بيان الإحسان للوالدين واستماع الجن للقرآن."},
+    {"number": 47, "name_ar": "محمد", "ayahs": 38, "page": 507, "type": "مدنية", "rev_order": 95, "reason": "لذكر اسم النبي محمد ﷺ صراحة في مطلعها وبيان اتباع سنته.", "theme": "إبطال أعمال الكفر وإصلاح بال المؤمنين والثبات في ميادين البذل."},
+    {"number": 48, "name_ar": "الفتح", "ayahs": 29, "page": 511, "type": "مدنية", "rev_order": 111, "reason": "لافتتاحها ببشارة الفتح المبين عقب صلح الحديبية.", "theme": "تنزل السكينة على قلوب المؤمنين وثمرة الصبر والطاعة في تحقيق الفتح."},
+    {"number": 49, "name_ar": "الحجرات", "ayahs": 18, "page": 515, "type": "مدنية", "rev_order": 106, "reason": "لذكر حجرات أزواج النبي ﷺ وآداب مخاطبة الرسول الكريم.", "theme": "بناء الأخلاق الاجتماعية الراقية والتثبت من الأخبار والأخوة الإيمانية."},
+    {"number": 50, "name_ar": "ق", "ayahs": 45, "page": 518, "type": "مكية", "rev_order": 34, "reason": "لافتتاحها بالحرف المقطع (ق) والقسم بالقرآن المجيد.", "theme": "إحياء اليقين بالبعث والوقوف بين يدي الله ومراقبة الكلمة والعمل."},
+    {"number": 51, "name_ar": "الذاريات", "ayahs": 60, "page": 520, "type": "مكية", "rev_order": 67, "reason": "لافتتاحها بالقسم بالرياح الذاريات دلالة على صدق الوعد والرزق.", "theme": "أن الرزق بيد الله في السماء والغاية من خلق الإنسان هي العبادة والفرار إلى الله."},
+    {"number": 52, "name_ar": "الطور", "ayahs": 49, "page": 523, "type": "مكية", "rev_order": 76, "reason": "لاستهلالها بالقسم بجبل الطور الذي كلم الله عليه موسى عليه السلام.", "theme": "حتمية العذاب للمكذبين وإكرام المتقين والرد العقلي الحاسم على الإلحاد."},
+    {"number": 53, "name_ar": "النجم", "ayahs": 62, "page": 526, "type": "مكية", "rev_order": 23, "reason": "للقسم بالنجم إذا هوى تأكيداً لصدق الوحي وما رآه النبي ﷺ في المعراج.", "theme": "توثيق مصدر الوحي وإبطال الشفاعات الباطلة وأن لكل إنسان ما سعى."},
+    {"number": 54, "name_ar": "القمر", "ayahs": 55, "page": 528, "type": "مكية", "rev_order": 37, "reason": "لافتتاحها بمعجزة انشقاق القمر واقتراب الساعة.", "theme": "تيسير القرآن للذكر والاتعاظ بمصارع المكذبين عبر التاريخ."},
+    {"number": 55, "name_ar": "الرحمن", "ayahs": 78, "page": 531, "type": "مدنية", "rev_order": 97, "reason": "لافتتاحها باسم الله (الرحمن) وإبراز تجليات رحمته في الكون والآخرة.", "theme": "تعداد آلاء الله ونعمه على الإنس والجن ودعوتهم للشكر وعدم التكذيب."},
+    {"number": 56, "name_ar": "الواقعة", "ayahs": 96, "page": 534, "type": "مكية", "rev_order": 46, "reason": "لاستهلالها باسم من أسماء يوم القيامة (الواقعة) التي لا بد من وقوعها.", "theme": "انقسام الناس يوم القيامة إلى سابقين وأصحاب يمين وأصحاب شمال."},
+    {"number": 57, "name_ar": "الحديد", "ayahs": 29, "page": 537, "type": "مدنية", "rev_order": 94, "reason": "لذكر إنزال الحديد وما فيه من بأس شديد ومنافع للناس.", "theme": "التوازن بين رقة القلوب وخشوعها للذكر وبين البذل والإنفاق في سبيل الله."},
+    {"number": 58, "name_ar": "المجادلة", "ayahs": 22, "page": 542, "type": "مدنية", "rev_order": 105, "reason": "لقصة المرأة التي جادلت النبي ﷺ في زوجها فسمع الله قولها من فوق سبع سماوات.", "theme": "إحاطة علم الله وسمعه بكل نجوى، وآداب المجالس والولاء الإيماني."},
+    {"number": 59, "name_ar": "الحشر", "ayahs": 24, "page": 545, "type": "مدنية", "rev_order": 101, "reason": "لذكر حشر وإجلاء بني النضير من المدينة بحكمة الله وقدرته.", "theme": "تقدير الله في نصر دينه، وصفات الإيثار، والتقوى، وختامها بأسماء الله الحسنى."},
+    {"number": 60, "name_ar": "الممتحنة", "ayahs": 13, "page": 549, "type": "مدنية", "rev_order": 91, "reason": "للأمر بامتحان إيمان المؤمنات المهاجرات قبل ردّهن.", "theme": "الضوابط العادلة للبر والقسط مع المخالفين والولاء الصادق للحق."},
+    {"number": 61, "name_ar": "الصف", "ayahs": 14, "page": 551, "type": "مدنية", "rev_order": 109, "reason": "لثناء الله على المؤمنين الذين يثبتون في صف واحد كأنهم بنيان مرصوص.", "theme": "مطابقة العمل للقول ونصرة دين الله بالتجارة الرابحة مع الله."},
+    {"number": 62, "name_ar": "الجمعة", "ayahs": 11, "page": 553, "type": "مدنية", "rev_order": 110, "reason": "للأمر بالسعي لذكر الله وصلاة الجمعة وترك البيع عند النداء.", "theme": "فضل بعثة النبي ﷺ وتقديم طاعة الله وذكره على متاع الدنيا والتجارة."},
+    {"number": 63, "name_ar": "المنافقون", "ayahs": 11, "page": 554, "type": "مدنية", "rev_order": 104, "reason": "لكشف صفات المنافقين ومواقفهم المتناقضة مع المؤمنين.", "theme": "التحذير من النفاق والانشغال بالأموال والأولاد عن ذكر الله والإنفاق."},
+    {"number": 64, "name_ar": "التغابن", "ayahs": 18, "page": 556, "type": "مدنية", "rev_order": 108, "reason": "لذكر يوم التغابن (يوم القيامة) حيث يظهر غبن الكافر وفوز المؤمن.", "theme": "الإيمان بالقدر وحسن التعامل مع فتنة المال والأهل بالصبر والعفو."},
+    {"number": 65, "name_ar": "الطلاق", "ayahs": 12, "page": 558, "type": "مدنية", "rev_order": 99, "reason": "لتفصيل أحكام الطلاق والعدة والنفقة بروح الرحمة والتقوى.", "theme": "أن تقوى الله تجعل للعبد مخرجاً ورزقاً من حيث لا يحتسب حتى في أزمات الأسرة."},
+    {"number": 66, "name_ar": "التحريم", "ayahs": 12, "page": 560, "type": "مدنية", "rev_order": 107, "reason": "لاستهلالها بمعاتبة النبي ﷺ بلطف حين حرّم على نفسه ما أحل الله له.", "theme": "مسؤولية الإنسان عن وقاية نفسه وأهله، وضرب أمثلة لنساء مؤمنات وغير مؤمنات."},
+    {"number": 67, "name_ar": "الملك", "ayahs": 30, "page": 562, "type": "مكية", "rev_order": 77, "reason": "لافتتاحها بتمجيد الله الذي بيده الملك وهو على كل شيء قدير.", "theme": "إدراك ملكوت الله في الكون والحياة والموت، وهي المنجية من عذاب القبر."},
+    {"number": 68, "name_ar": "القلم", "ayahs": 52, "page": 564, "type": "مكية", "rev_order": 2, "reason": "لاستهلالها بالقسم بالقلم وما يسطرون تشريفاً للعلم والكتابة.", "theme": "تزكية خلق النبي ﷺ العظيم والتحذير من البخل والغرور بقصة أصحاب الجنة."},
+    {"number": 69, "name_ar": "الحاقة", "ayahs": 52, "page": 566, "type": "مكية", "rev_order": 78, "reason": "لافتتاحها باسم (الحاقة) وهو يوم القيامة الذي تتحقق فيه الحقائق.", "theme": "تصوير أهوال القيامة وتفاوت مصير آخذ الكتاب بيمينه وآخذه بشماله."},
+    {"number": 70, "name_ar": "المعارج", "ayahs": 44, "page": 568, "type": "مكية", "rev_order": 79, "reason": "لذكر صفة الله (ذي المعارج) التي تعرج بها الملائكة والروح إليه.", "theme": "علاج هلَع الإنسان وجزَعه بالمحافظة على الصلاة والزكاة والأمانة."},
+    {"number": 71, "name_ar": "نوح", "ayahs": 28, "page": 570, "type": "مكية", "rev_order": 71, "reason": "لأنها خُصّت ببيان دعوة نبي الله نوح عليه السلام وتنوع أساليبه في الإقناع.", "theme": "الصبر الطويل في الدعوة إلى الله وفضل الاستغفار في جلب البركات."},
+    {"number": 72, "name_ar": "الجن", "ayahs": 28, "page": 572, "type": "مكية", "rev_order": 40, "reason": "لذكر استماع نفر من الجن للقرآن العجب وإيمانهم وتوحيدهم لله.", "theme": "عالمية رسالة القرآن وتوحيد الله في المساجد والغيب."},
+    {"number": 73, "name_ar": "المزمل", "ayahs": 20, "page": 574, "type": "مكية", "rev_order": 3, "reason": "لنداء النبي ﷺ بـ (يا أيها المزمل) المتلفّف بثيابه إثر نزول الوحي.", "theme": "بناء الزاد الروحي بقيام الليل وترتيل القرآن استعداداً لحمل الأمانة."},
+    {"number": 74, "name_ar": "المدثر", "ayahs": 56, "page": 575, "type": "مكية", "rev_order": 4, "reason": "لنداء النبي ﷺ بـ (يا أيها المدثر) والأمر بالنهوض للإنذار والدعوة.", "theme": "الانطلاق العملي في الدعوة وتطهير النفس والثبات مع الصبر لربك."},
+    {"number": 75, "name_ar": "القيامة", "ayahs": 40, "page": 577, "type": "مكية", "rev_order": 31, "reason": "لافتتاحها بالقسم بيوم القيامة وبالنفس اللوامة.", "theme": "تأكيد قدرة الله على تسوية البنان وبعث الخلق وبيان نضرة وجوه المؤمنين."},
+    {"number": 76, "name_ar": "الإنسان", "ayahs": 31, "page": 578, "type": "مدنية", "rev_order": 98, "reason": "لذكر خلق الإنسان وهدايته السبيل بين الشكر والكفر.", "theme": "إكرام الأبرار الذين يطعمون الطعام لوجه الله ووصف نعيمهم في الجنة."},
+    {"number": 77, "name_ar": "المرسلات", "ayahs": 50, "page": 580, "type": "مكية", "rev_order": 33, "reason": "للقسم بالرياح المرسلات في مطلعها إنذاراً بيوم الفصل.", "theme": "التحذير المتكرر (ويل يومئذ للمكذبين) من إنكار البعث ويوم الفصل."},
+    {"number": 78, "name_ar": "النبأ", "ayahs": 40, "page": 582, "type": "مكية", "rev_order": 80, "reason": "لذكر النبأ العظيم (البعث والقيامة) الذي يتساءل عنه المكذبون.", "theme": "إقامة الأدلة الكونية على البعث وتفصيل جزاء الطاغين وفوز المتقين."},
+    {"number": 79, "name_ar": "النازعات", "ayahs": 46, "page": 583, "type": "مكية", "rev_order": 81, "reason": "لاستهلالها بالقسم بالملائكة النازعات لأرواح الكفار والناشطات للمؤمنين.", "theme": "حتمية البعث ونجاة من خاف مقام ربه ونهى النفس عن الهوى."},
+    {"number": 80, "name_ar": "عبس", "ayahs": 42, "page": 585, "type": "مكية", "rev_order": 24, "reason": "لافتتاحها بذكر عبوس النبي ﷺ في قصة الصحابي الأعمى عبد الله بن أم مكتوم.", "theme": "تقرير ميزان الكرامة الحقيقي بالتقوى والخشية لا بالجاه والمال."},
+    {"number": 81, "name_ar": "التكوير", "ayahs": 29, "page": 586, "type": "مكية", "rev_order": 7, "reason": "لتصوير مشهد تكوير الشمس وذهاب ضوئها في انقلاب الكون يوم القيامة.", "theme": "عظمة يوم القيامة وتأكيد صدق القرآن ورسالة جبريل ومحمد ﷺ."},
+    {"number": 82, "name_ar": "الانفطار", "ayahs": 19, "page": 587, "type": "مكية", "rev_order": 82, "reason": "لذكر انفطار السماء وانشقاقها يوم القيامة.", "theme": "عتاب الإنسان على اغتراره بكرم ربه وتذكيره بالكرام الكاتبين."},
+    {"number": 83, "name_ar": "المطففين", "ayahs": 36, "page": 587, "type": "مكية", "rev_order": 86, "reason": "لافتتاحها بالوعيد الشديد للمطففين في الكيل والميزان.", "theme": "أمانة المعاملة وبيان مصير الفجار في سجين والأبرار في عليين."},
+    {"number": 84, "name_ar": "الانشقاق", "ayahs": 25, "page": 589, "type": "مكية", "rev_order": 83, "reason": "لذكر انشقاق السماء واستسلامها لأمر ربها يوم القيامة.", "theme": "أن الإنسان كادح إلى ربه فملاقيه بكتابه يميناً أو شمالاً."},
+    {"number": 85, "name_ar": "البروج", "ayahs": 22, "page": 590, "type": "مكية", "rev_order": 27, "reason": "لاستهلالها بالقسم بالسماء ذات البروج العظيمة.", "theme": "الثبات على العقيدة رغم التضحيات كما في قصة أصحاب الأخدود."},
+    {"number": 86, "name_ar": "الطارق", "ayahs": 17, "page": 591, "type": "مكية", "rev_order": 36, "reason": "للقسم بالسماء والطارق (النجم الثاقب) دلالة على حفظ الله لكل نفس.", "theme": "القدرة على رجع الإنسان بعد الموت وأن القرآن قول فصل."},
+    {"number": 87, "name_ar": "الأعلى", "ayahs": 19, "page": 591, "type": "مكية", "rev_order": 8, "reason": "للأمر بتسبيح اسم الرب الأعلى في أول آية منها.", "theme": "تيسير الله للخلق والهداية وفلاح من تزكى وذكر اسم ربه فصلى."},
+    {"number": 88, "name_ar": "الغاشية", "ayahs": 26, "page": 592, "type": "مكية", "rev_order": 68, "reason": "لذكر (الغاشية) وهو يوم القيامة الذي يغشى الناس بأهواله.", "theme": "المقابلة بين وجوه خاشعة ناصبة ووجوه ناعمة راضية مع التأمل في خلق الله."},
+    {"number": 89, "name_ar": "الفجر", "ayahs": 30, "page": 593, "type": "مكية", "rev_order": 10, "reason": "لافتتاحها بالقسم بالفجر والليالي العشر المباركة.", "theme": "تصحيح مفهوم الابتلاء بالغنى والفقر وتكريم النفس المطمئنة."},
+    {"number": 90, "name_ar": "البلد", "ayahs": 20, "page": 594, "type": "مكية", "rev_order": 35, "reason": "للقسم بالبلد الأمين (مكة المكرمة) تشريفاً لمقام النبي ﷺ فيها.", "theme": "اقتحام عقبة النفس بالإنفاق وفك الرقاب والتواصي بالصبر والمرحمة."},
+    {"number": 91, "name_ar": "الشمس", "ayahs": 15, "page": 595, "type": "مكية", "rev_order": 26, "reason": "لافتتاحها بالقسم بالشمس وضحاها في أطول سلسلة أقسام بالقرآن.", "theme": "فلاح من زكّى نفسه بالطاعة وخيبة من دسّاها بالمعصية كقوم ثمود."},
+    {"number": 92, "name_ar": "الليل", "ayahs": 21, "page": 595, "type": "مكية", "rev_order": 9, "reason": "لاستهلالها بالقسم بالليل إذا يغشى والنهار إذا تجلى.", "theme": "اختلاف مساعي البشر وتيسير اليسرى للمنفق التقي المصَدّق بالحسنى."},
+    {"number": 93, "name_ar": "الضحى", "ayahs": 11, "page": 596, "type": "مكية", "rev_order": 11, "reason": "للقسم بوقت الضحى المشرق مواساةً للنبي ﷺ بعد فترة انقطاع الوحي.", "theme": "البشارة برعاية الله وعطائه الدائم والرحمة باليتيم والسائل والتحدث بالنعمة."},
+    {"number": 94, "name_ar": "الشرح", "ayahs": 8, "page": 596, "type": "مكية", "rev_order": 12, "reason": "لافتتاحها بمنة الله على نبيه بشرح صدره ووضع وزره ورفع ذكره.", "theme": "اليقين بأن مع العسر يسراً والمداومة على الاجتهاد والرغبة إلى الله."},
+    {"number": 95, "name_ar": "التين", "ayahs": 8, "page": 597, "type": "مكية", "rev_order": 28, "reason": "للقسم بالتين والزيتون وطور سينين والبلد الأمين.", "theme": "تكريم الإنسان بأحسن تقويم وحفظ كرامته بالإيمان والعمل الصالح."},
+    {"number": 96, "name_ar": "العلق", "ayahs": 19, "page": 597, "type": "مكية", "rev_order": 1, "reason": "لذكر خلق الإنسان من علق، وهي أول ما نزل من القرآن الكريم (اقرأ).", "theme": "فضل العلم والقراءة باسم الله والتحذير من طغيان الإنسان باستغنائه."},
+    {"number": 97, "name_ar": "القدر", "ayahs": 5, "page": 598, "type": "مكية", "rev_order": 25, "reason": "للحديث عن ليلة القدر المباركة التي نزل فيها القرآن وهي خير من ألف شهر.", "theme": "تعظيم شرف القرآن وليلة نزوله وتنزل الملائكة بالسلام حتى الفجر."},
+    {"number": 98, "name_ar": "البينة", "ayahs": 8, "page": 598, "type": "مدنية", "rev_order": 100, "reason": "لذكر البينة الواضحة (الرسول والقرآن) التي جاءت لأهل الكتاب والمشركين.", "theme": "جوهر الدين في الإخلاص والصلاة والزكاة ووصف المؤمنين بأنهم خير البرية."},
+    {"number": 99, "name_ar": "الزلزلة", "ayahs": 8, "page": 599, "type": "مدنية", "rev_order": 93, "reason": "لافتتاحها بوصف زلزلة الأرض العظيمة وإخراج أثقالها يوم القيامة.", "theme": "دقة الحساب الإلهي حتى على مثقال الذرة من الخير والشر."},
+    {"number": 100, "name_ar": "العاديات", "ayahs": 11, "page": 599, "type": "مكية", "rev_order": 14, "reason": "للقسم بالخيل العاديات ضبحاً تنبيهاً لغفلة الإنسان وجحوده.", "theme": "التحذير من كفر النعمة وحب المال الشديد وتذكير القلوب بعلم الله بما في الصدور."},
+    {"number": 101, "name_ar": "القارعة", "ayahs": 11, "page": 600, "type": "مكية", "rev_order": 30, "reason": "لاستهلالها باسم (القارعة) التي تقرع القلوب بأهوال يوم القيامة.", "theme": "تثقيل موازين الحسنات بالعمل الصالح للنجاة والفوز بعيشة راضية."},
+    {"number": 102, "name_ar": "التكاثر", "ayahs": 8, "page": 600, "type": "مكية", "rev_order": 16, "reason": "لتوبيخ المنشغلين بالتكاثر في الأموال والأولاد حتى دخول المقابر.", "theme": "الإفاقة من الغفلة والاستعداد للسؤال عن النعيم يوم القيامة."},
+    {"number": 103, "name_ar": "العصر", "ayahs": 3, "page": 601, "type": "مكية", "rev_order": 13, "reason": "لافتتاحها بالقسم بالعصر (الزمن) الذي هو وعاء عمر الإنسان.", "theme": "أركان النجاة الأربعة من الخسران: الإيمان والعمل الصالح والتواصي بالحق والصبر."},
+    {"number": 104, "name_ar": "الهمزة", "ayahs": 9, "page": 601, "type": "مكية", "rev_order": 32, "reason": "لتهديد الهُمَزة اللُّمَزة الذي يغتاب الناس ويجمع المال ويعدّده.", "theme": "تحريم السخرية والغيبة وبيان أن المال لا يخلّد صاحبه ولا يغنيه عن الله."},
+    {"number": 105, "name_ar": "الفيل", "ayahs": 5, "page": 601, "type": "مكية", "rev_order": 19, "reason": "لتذكير قريش بقصة أصحاب الفيل وإهلاك الله جيش أبرهة دفاعاً عن الكعبة.", "theme": "حماية الله لبيته الحرام وإبطال كيد المعتدين مهما عظمت قوتهم."},
+    {"number": 106, "name_ar": "قريش", "ayahs": 4, "page": 602, "type": "مكية", "rev_order": 29, "reason": "لمخاطبة قبيلة قريش وتذكيرها بنعمة الأمن والرزق في رحلتي الشتاء والصيف.", "theme": "وجوب عبادة رب البيت شكراً على نعمتي الإطعام من جوع والأمن من خوف."},
+    {"number": 107, "name_ar": "الماعون", "ayahs": 7, "page": 602, "type": "مكية", "rev_order": 17, "reason": "لذم من يمنعون الماعون (المعونة البسيطة) ويقسون على اليتيم والمسكين.", "theme": "ارتباط صدق الإيمان والخشوع في الصلاة بالإحسان الاجتماعي وإطعام المسكين."},
+    {"number": 108, "name_ar": "الكوثر", "ayahs": 3, "page": 602, "type": "مكية", "rev_order": 15, "reason": "لذكر نهر الكوثر والخير الكثير الذي أعطاه الله لنبيه ﷺ.", "theme": "شكر عطاء الله بالصلاة والنحر وبشرى بقاء ذكر النبي ﷺ وانقطاع شانئيه."},
+    {"number": 109, "name_ar": "الكافرون", "ayahs": 6, "page": 603, "type": "مكية", "rev_order": 18, "reason": "لخطاب الكافرين وإعلان المفاصله التامة في العقيدة والعبادة.", "theme": "البراءة من الشرك وثبات الموحد على دينه بلا مساومة."},
+    {"number": 110, "name_ar": "النصر", "ayahs": 3, "page": 603, "type": "مدنية", "rev_order": 114, "reason": "لافتتاحها بذكر نصر الله والفتح ودخول الناس في دين الله أفواجاً.", "theme": "أدب المسلم عند تحقق النصر بالتسبيح والحمد والاستغفار."},
+    {"number": 111, "name_ar": "المسد", "ayahs": 5, "page": 603, "type": "مكية", "rev_order": 6, "reason": "لذكر الحبل المفتول من المسد في جيد امرأة أبي لهب جزاء أذاها للنبي ﷺ.", "theme": "خسارة المعادين للحق وأن المال والجاه لا يدفعان عذاب الله."},
+    {"number": 112, "name_ar": "الإخلاص", "ayahs": 4, "page": 604, "type": "مكية", "rev_order": 22, "reason": "لأنها خالصة في توحيد الله وصفاته العليا وتعدل ثلث القرآن.", "theme": "إثبات الأحدية والصمدية ونفي الولد والمثيل والشريك عن الله تعالى."},
+    {"number": 113, "name_ar": "الفلق", "ayahs": 5, "page": 604, "type": "مكية", "rev_order": 20, "reason": "للاستعاذة برب الفلق (الصبح) من الشرور الخارجية الخفية والظاهرة.", "theme": "التحصن بالله من شر المخلوقات والظلام والسحر والحسد."},
+    {"number": 114, "name_ar": "الناس", "ayahs": 6, "page": 604, "type": "مكية", "rev_order": 21, "reason": "للاستعاذة برب الناس وملكهم وإلههم من شر الوسواس الخناس.", "theme": "الاعتصام بالله من الشرور الداخلية ووساوس شياطين الجن والإنس."},
 ]
 
 # Built-in fallback reciters (guarantees BOTH Hafs & Warsh always load reliably!)
@@ -1926,6 +2199,31 @@ BUILTIN_RECITERS = [
     {"id": "daif-warsh", "name_ar": "محمد السيد ضيف (ورش)", "name_en": "Mohamed Sayed Daif (Warsh)", "riwaya": "warsh", "server": "https://server11.mp3quran.net/m_daif/", "quran_com_id": 0},
     {"id": "souilass-warsh", "name_ar": "يونس اسويلص (ورش)", "name_en": "Younes Souilass (Warsh)", "riwaya": "warsh", "server": "https://server16.mp3quran.net/souilass/Rewayat-Warsh-A-n-Nafi/", "quran_com_id": 0},
 ]
+
+MUTASHABIHAT_GROUPS = [
+    {"title": "البدء بـ (الحمد لله)", "verses": [{"surah": 1, "name": "الفاتحة", "ayah": 2, "text": "ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَٰلَمِينَ", "note": "سورة الفاتحة — الثناء المطلق على رب العالمين."}, {"surah": 6, "name": "الأنعام", "ayah": 1, "text": "ٱلْحَمْدُ لِلَّهِ ٱلَّذِى خَلَقَ ٱلسَّمَٰوَٰتِ وَٱلْأَرْضَ وَجَعَلَ ٱلظُّلُمَٰتِ وَٱلنُّورَ", "note": "مطلع سورة الأنعام — خلق السماوات والأرض."}, {"surah": 18, "name": "الكهف", "ayah": 1, "text": "ٱلْحَمْدُ لِلَّهِ ٱلَّذِىٓ أَنزَلَ عَلَىٰ عَبْدِهِ ٱلْكِتَٰبَ وَلَمْ يَجْعَل لَّهُۥ عِوَجَا", "note": "مطلع سورة الكهف — إنزال الكتاب."}, {"surah": 34, "name": "سبأ", "ayah": 1, "text": "ٱلْحَمْدُ لِلَّهِ ٱلَّذِى لَهُۥ مَا فِى ٱلسَّمَٰوَٰتِ وَمَا فِى ٱلْأَرْضِ", "note": "مطلع سورة سبأ — الملك في السماوات والأرض."}, {"surah": 35, "name": "فاطر", "ayah": 1, "text": "ٱلْحَمْدُ لِلَّهِ فَاطِرِ ٱلسَّمَٰوَٰتِ وَٱلْأَرْضِ جَاعِلِ ٱلْمَلَٰٓئِكَةِ رُسُلًا", "note": "مطلع سورة فاطر — فاطر السماوات والأرض."}]},
+    {"title": "فواتح السور بـ (الم)", "verses": [{"surah": 2, "name": "البقرة", "ayah": 1, "text": "الٓمٓ · ذَٰلِكَ ٱلْكِتَٰبُ لَا رَيْبَ ۛ فِيهِ ۛ هُدًى لِّلْمُتَّقِينَ", "note": "البقرة: ذلك الكتاب لا ريب فيه."}, {"surah": 3, "name": "آل عمران", "ayah": 1, "text": "الٓمٓ · ٱللَّهُ لَآ إِلَٰهَ إِلَّا هُوَ ٱلْحَىُّ ٱلْقَيُّومُ", "note": "آل عمران: بعدها التوحيد والحي القيوم."}, {"surah": 29, "name": "العنكبوت", "ayah": 1, "text": "الٓمٓ · أَحَسِبَ ٱلنَّاسُ أَن يُتْرَكُوٓا۟ أَن يَقُولُوٓا۟ ءَامَنَّا", "note": "العنكبوت: بعدها سنة الابتلاء."}, {"surah": 30, "name": "الروم", "ayah": 1, "text": "الٓمٓ · غُلِبَتِ ٱلرُّومُ", "note": "الروم: بعدها غلبت الروم."}, {"surah": 31, "name": "لقمان", "ayah": 1, "text": "الٓمٓ · تِلْكَ ءَايَٰتُ ٱلْكِتَٰبِ ٱلْحَكِيمِ", "note": "لقمان: تلك آيات الكتاب الحكيم."}, {"surah": 32, "name": "السجدة", "ayah": 1, "text": "الٓمٓ · تَنزِيلُ ٱلْكِتَٰبِ لَا رَيْبَ فِيهِ مِن رَّبِّ ٱلْعَٰلَمِينَ", "note": "السجدة: تنزيل الكتاب لا ريب فيه."}]},
+    {"title": "أولئك على هدى من ربهم وأولئك هم المفلحون", "verses": [{"surah": 2, "name": "البقرة", "ayah": 5, "text": "أُو۟لَٰٓئِكَ عَلَىٰ هُدًى مِّن رَّبِّهِمْ ۖ وَأُو۟لَٰٓئِكَ هُمُ ٱلْمُفْلِحُونَ", "note": "البقرة: بعد ذكر صفات المتقين."}, {"surah": 31, "name": "لقمان", "ayah": 5, "text": "أُو۟لَٰٓئِكَ عَلَىٰ هُدًى مِّن رَّبِّهِمْ ۖ وَأُو۟لَٰٓئِكَ هُمُ ٱلْمُفْلِحُونَ", "note": "لقمان: بعد ذكر صفات المحسنين."}]},
+    {"title": "قصة سجود الملائكة لآدم وإباء إبليس", "verses": [{"surah": 2, "name": "البقرة", "ayah": 34, "text": "وَإِذْ قُلْنَا لِلْمَلَٰٓئِكَةِ ٱسْجُدُوا۟ لِءَادَمَ فَسَجَدُوٓا۟ إِلَّآ إِبْلِيسَ أَبَىٰ وَٱسْتَكْبَرَ", "note": "البقرة: أبى واستكبر وكان من الكافرين."}, {"surah": 17, "name": "الإسراء", "ayah": 61, "text": "وَإِذْ قُلْنَا لِلْمَلَٰٓئِكَةِ ٱسْجُدُوا۟ لِءَادَمَ فَسَجَدُوٓا۟ إِلَّآ إِبْلِيسَ قَالَ ءَأَسْجُدُ لِمَنْ خَلَقْتَ طِينًا", "note": "الإسراء: قال أأسجد لمن خلقت طيناً."}, {"surah": 18, "name": "الكهف", "ayah": 50, "text": "وَإِذْ قُلْنَا لِلْمَلَٰٓئِكَةِ ٱسْجُدُوا۟ لِءَادَمَ فَسَجَدُوٓا۟ إِلَّآ إِبْلِيسَ كَانَ مِنَ ٱلْجِنِّ", "note": "الكهف: كان من الجن ففسق عن أمر ربه."}, {"surah": 20, "name": "طه", "ayah": 116, "text": "وَإِذْ قُلْنَا لِلْمَلَٰٓئِكَةِ ٱسْجُدُوا۟ لِءَادَمَ فَسَجَدُوٓا۟ إِلَّآ إِبْلِيسَ أَبَىٰ", "note": "طه: أبى (فقط بدون واستكبر)."}]},
+    {"title": "يا بني إسرائيل اذكروا نعمتي التي أنعمت عليكم", "verses": [{"surah": 2, "name": "البقرة", "ayah": 40, "text": "يَٰبَنِىٓ إِسْرَٰٓءِيلَ ٱذْكُرُوا۟ نِعْمَتِىَ ٱلَّتِىٓ أَنْعَمْتُ عَلَيْكُمْ وَأَوْفُوا۟ بِعَهْدِىٓ", "note": "البقرة 40: وأوفوا بعهدي أوف بعهدكم."}, {"surah": 2, "name": "البقرة", "ayah": 47, "text": "يَٰبَنِىٓ إِسْرَٰٓءِيلَ ٱذْكُرُوا۟ نِعْمَتِىَ ٱلَّتِىٓ أَنْعَمْتُ عَلَيْكُمْ وَأَنِّى فَضَّلْتُكُمْ عَلَى ٱلْعَٰلَمِينَ", "note": "البقرة 47: بعدها آية 48 (لا يقبل منها شفاعة ولا يؤخذ منها عدل)."}, {"surah": 2, "name": "البقرة", "ayah": 122, "text": "يَٰبَنِىٓ إِسْرَٰٓءِيلَ ٱذْكُرُوا۟ نِعْمَتِىَ ٱلَّتِىٓ أَنْعَمْتُ عَلَيْكُمْ وَأَنِّى فَضَّلْتُكُمْ عَلَى ٱلْعَٰلَمِينَ", "note": "البقرة 122: بعدها آية 123 (لا يقبل منها عدل ولا تنفعها شفاعة)."}]},
+    {"title": "كل نفس ذائقة الموت", "verses": [{"surah": 3, "name": "آل عمران", "ayah": 185, "text": "كُلُّ نَفْسٍ ذَآئِقَةُ ٱلْمَوْتِ ۗ وَإِنَّمَا تُوَفَّوْنَ أُجُورَكُمْ يَوْمَ ٱلْقِيَٰمَةِ", "note": "آل عمران: وإنما توفون أجوركم يوم القيامة."}, {"surah": 21, "name": "الأنبياء", "ayah": 35, "text": "كُلُّ نَفْسٍ ذَآئِقَةُ ٱلْمَوْتِ ۗ وَنَبْلُوكُم بِٱلشَّرِّ وَٱلْخَيْرِ فِتْنَةً", "note": "الأنبياء: ونبلوكم بالشر والخير فتنة وإلينا ترجعون."}, {"surah": 29, "name": "العنكبوت", "ayah": 57, "text": "كُلُّ نَفْسٍ ذَآئِقَةُ ٱلْمَوْتِ ۖ ثُمَّ إِلَيْنَا تُرْجَعُونَ", "note": "العنكبوت: ثم إلينا ترجعون."}]},
+    {"title": "موضع (الفوز العظيم / الفوز الكبير)", "verses": [{"surah": 4, "name": "النساء", "ayah": 13, "text": "وَمَن يُطِعِ ٱللَّهَ وَرَسُولَهُۥ يُدْخِلْهُ جَنَّٰتٍ تَجْرِى مِن تَحْتِهَا ٱلْأَنْهَٰرُ خَٰلِدِينَ فِيهَا ۚ وَذَٰلِكَ ٱلْفَوْزُ ٱلْعَظِيمُ", "note": "النساء 13: الفوز العظيم."}, {"surah": 9, "name": "التوبة", "ayah": 72, "text": "وَرِضْوَٰنٌ مِّنَ ٱللَّهِ أَكْبَرُ ۚ ذَٰلِكَ هُوَ ٱلْفَوْزُ ٱلْعَظِيمُ", "note": "التوبة 72: ذلك هو الفوز العظيم."}, {"surah": 85, "name": "البروج", "ayah": 11, "text": "لَهُمْ جَنَّٰتٌ تَجْرِى مِن تَحْتِهَا ٱلْأَنْهَٰرُ ۚ ذَٰلِكَ ٱلْفَوْزُ ٱلْكَبِيرُ", "note": "البروج 11: الموضع الوحيد في القرآن بلفظ (الفوز الكبير)."}]},
+    {"title": "فلا خوف عليهم ولا هم يحزنون", "verses": [{"surah": 2, "name": "البقرة", "ayah": 38, "text": "فَمَن تَبِعَ هُدَاىَ فَلَا خَوْفٌ عَلَيْهِمْ وَلَا هُمْ يَحْزَنُونَ", "note": "البقرة 38: بالفاء (فلا خوف)."}, {"surah": 2, "name": "البقرة", "ayah": 62, "text": "فَلَهُمْ أَجْرُهُمْ عِندَ رَبِّهِمْ وَلَا خَوْفٌ عَلَيْهِمْ وَلَا هُمْ يَحْزَنُونَ", "note": "البقرة 62: بالواو (ولا خوف)."}, {"surah": 10, "name": "يونس", "ayah": 62, "text": "أَلَآ إِنَّ أَوْلِيَآءَ ٱللَّهِ لَا خَوْفٌ عَلَيْهِمْ وَلَا هُمْ يَحْزَنُونَ", "note": "يونس 62: بدون واو أو فاء (لا خوف)."}, {"surah": 46, "name": "الأحقاف", "ayah": 13, "text": "إِنَّ ٱلَّذِينَ قَالُوا۟ رَبُّنَا ٱللَّهُ ثُمَّ ٱسْتَقَٰمُوا۟ فَلَا خَوْفٌ عَلَيْهِمْ وَلَا هُمْ يَحْزَنُونَ", "note": "الأحقاف 13: ثم استقاموا فلا خوف عليهم."}]},
+    {"title": "خاتمة قصص الأنبياء في سورة الشعراء", "verses": [{"surah": 26, "name": "الشعراء", "ayah": 67, "text": "إِنَّ فِى ذَٰلِكَ لَءَايَةً ۖ وَمَا كَانَ أَكْثَرُهُم مُّؤْمِنِينَ", "note": "ختام قصة موسى عليه السلام."}, {"surah": 26, "name": "الشعراء", "ayah": 103, "text": "إِنَّ فِى ذَٰلِكَ لَءَايَةً ۖ وَمَا كَانَ أَكْثَرُهُم مُّؤْمِنِينَ", "note": "ختام قصة إبراهيم عليه السلام."}, {"surah": 26, "name": "الشعراء", "ayah": 121, "text": "إِنَّ فِى ذَٰلِكَ لَءَايَةً ۖ وَمَا كَانَ أَكْثَرُهُم مُّؤْمِنِينَ", "note": "ختام قصة نوح عليه السلام."}, {"surah": 26, "name": "الشعراء", "ayah": 139, "text": "إِنَّ فِى ذَٰلِكَ لَءَايَةً ۖ وَمَا كَانَ أَكْثَرُهُم مُّؤْمِنِينَ", "note": "ختام قصة هود عليه السلام."}, {"surah": 26, "name": "الشعراء", "ayah": 158, "text": "إِنَّ فِى ذَٰلِكَ لَءَايَةً ۖ وَمَا كَانَ أَكْثَرُهُم مُّؤْمِنِينَ", "note": "ختام قصة صالح عليه السلام."}, {"surah": 26, "name": "الشعراء", "ayah": 174, "text": "إِنَّ فِى ذَٰلِكَ لَءَايَةً ۖ وَمَا كَانَ أَكْثَرُهُم مُّؤْمِنِينَ", "note": "ختام قصة لوط عليه السلام."}, {"surah": 26, "name": "الشعراء", "ayah": 190, "text": "إِنَّ فِى ذَٰلِكَ لَءَايَةً ۖ وَمَا كَانَ أَكْثَرُهُم مُّؤْمِنِينَ", "note": "ختام قصة شعيب عليه السلام."}]},
+    {"title": "أوليس الذي خلق السماوات والأرض بقادر", "verses": [{"surah": 36, "name": "يس", "ayah": 81, "text": "أَوَلَيْسَ ٱلَّذِى خَلَقَ ٱلسَّمَٰوَٰتِ وَٱلْأَرْضَ بِقَٰدِرٍ عَلَىٰٓ أَن يَخْلُقَ مِثْلَهُم ۚ بَلَىٰ وَهُوَ ٱلْخَلَّٰقُ ٱلْعَلِيمُ", "note": "سورة يس: بلى وهو الخلّاق العليم."}, {"surah": 46, "name": "الأحقاف", "ayah": 33, "text": "أَوَلَمْ يَرَوْا۟ أَنَّ ٱللَّهَ ٱلَّذِى خَلَقَ ٱلسَّمَٰوَٰتِ وَٱلْأَرْضَ وَلَمْ يَعْىَ بِخَلْقِهِنَّ بِقَٰدِرٍ عَلَىٰٓ أَن يُحْـِۧىَ ٱلْمَوْتَىٰ", "note": "الأحقاف: بلى إنه على كل شيء قدير."}, {"surah": 75, "name": "القيامة", "ayah": 40, "text": "أَلَيْسَ ذَٰلِكَ بِقَٰدِرٍ عَلَىٰٓ أَن يُحْـِۧىَ ٱلْمَوْتَىٰ", "note": "القيامة: ختام السورة المختصر."}]},
+    {"title": "إن في ذلك لآيات لقوم يتفكرون / يعقلون / يؤمنون", "verses": [{"surah": 13, "name": "الرعد", "ayah": 3, "text": "إِنَّ فِى ذَٰلِكَ لَءَايَٰتٍ لِّقَوْمٍ يَتَفَكَّرُونَ", "note": "الرعد 3: يتفكرون (الآية التالية: يعقلون)."}, {"surah": 16, "name": "النحل", "ayah": 11, "text": "إِنَّ فِى ذَٰلِكَ لَءَايَةً لِّقَوْمٍ يَتَفَكَّرُونَ", "note": "النحل 11: لآيةً (بالمفرد) لقوم يتفكرون."}, {"surah": 30, "name": "الروم", "ayah": 21, "text": "إِنَّ فِى ذَٰلِكَ لَءَايَٰتٍ لِّقَوْمٍ يَتَفَكَّرُونَ", "note": "الروم 21: في آية الزواج والمودة والرحمة."}, {"surah": 39, "name": "الزمر", "ayah": 42, "text": "إِنَّ فِى ذَٰلِكَ لَءَايَٰتٍ لِّقَوْمٍ يَتَفَكَّرُونَ", "note": "الزمر 42: في قبض الأنفس عند الموت والنوم."}]},
+    {"title": "ولقد يسّرنا القرآن للذكر فهل من مدكر", "verses": [{"surah": 54, "name": "القمر", "ayah": 17, "text": "وَلَقَدْ يَسَّرْنَا ٱلْقُرْءَانَ لِلذِّكْرِ فَهَلْ مِن مُّدَّكِرٍ", "note": "الموضع الأول بعد قصة قوم نوح."}, {"surah": 54, "name": "القمر", "ayah": 22, "text": "وَلَقَدْ يَسَّرْنَا ٱلْقُرْءَانَ لِلذِّكْرِ فَهَلْ مِن مُّدَّكِرٍ", "note": "الموضع الثاني بعد قصة عاد."}, {"surah": 54, "name": "القمر", "ayah": 32, "text": "وَلَقَدْ يَسَّرْنَا ٱلْقُرْءَانَ لِلذِّكْرِ فَهَلْ مِن مُّدَّكِرٍ", "note": "الموضع الثالث بعد قصة ثمود."}, {"surah": 54, "name": "القمر", "ayah": 40, "text": "وَلَقَدْ يَسَّرْنَا ٱلْقُرْءَانَ لِلذِّكْرِ فَهَلْ مِن مُّدَّكِرٍ", "note": "الموضع الرابع بعد قصة قوم لوط."}]},
+    {"title": "فسبح باسم ربك العظيم", "verses": [{"surah": 56, "name": "الواقعة", "ayah": 74, "text": "فَسَبِّحْ بِٱسْمِ رَبِّكَ ٱلْعَظِيمِ", "note": "الواقعة 74: بعد نعم الله في الزرع والماء والنار."}, {"surah": 56, "name": "الواقعة", "ayah": 96, "text": "فَسَبِّحْ بِٱسْمِ رَبِّكَ ٱلْعَظِيمِ", "note": "الواقعة 96: خاتمة سورة الواقعة."}, {"surah": 69, "name": "الحاقة", "ayah": 52, "text": "فَسَبِّحْ بِٱسْمِ رَبِّكَ ٱلْعَظِيمِ", "note": "الحاقة 52: خاتمة سورة الحاقة."}]},
+    {"title": "متشابهات سورة الكافرون", "verses": [{"surah": 109, "name": "الكافرون", "ayah": 3, "text": "وَلَآ أَنتُمْ عَٰبِدُونَ مَآ أَعْبُدُ", "note": "الآية 3: تأتي بعد (لا أعبد ما تعبدون) — للحال."}, {"surah": 109, "name": "الكافرون", "ayah": 5, "text": "وَلَآ أَنتُمْ عَٰبِدُونَ مَآ أَعْبُدُ", "note": "الآية 5: تأتي بعد (ولا أنا عابد ما عبدتم) — للاستقبال."}]},
+    {"title": "الاستعاذة في المعوذتين (قل أعوذ برب...)", "verses": [{"surah": 113, "name": "الفلق", "ayah": 1, "text": "قُلْ أَعُوذُ بِرَبِّ ٱلْفَلَقِ", "note": "سورة الفلق: استعاذة بصفة واحدة (رب الفلق) من أربعة شرور خارجية."}, {"surah": 114, "name": "الناس", "ayah": 1, "text": "قُلْ أَعُوذُ بِرَبِّ ٱلنَّاسِ", "note": "سورة الناس: استعاذة بثلاث صفات (رب، ملك، إله) من شر واحد داخلي (الوسواس)."}]},
+    {"title": "سَبَّحَ لِلَّهِ مَا فِي السَّمَاوَاتِ (المُسبّحات)", "verses": [{"surah": 57, "name": "الحديد", "ayah": 1, "text": "سَبَّحَ لِلَّهِ مَا فِى ٱلسَّمَٰوَٰتِ وَٱلْأَرْضِ ۖ وَهُوَ ٱلْعَزِيزُ ٱلْحَكِيمُ", "note": "الحديد: (ما في السماوات والأرض) بدون تكرار (ما في)."}, {"surah": 59, "name": "الحشر", "ayah": 1, "text": "سَبَّحَ لِلَّهِ مَا فِى ٱلسَّمَٰوَٰتِ وَمَا فِى ٱلْأَرْضِ ۖ وَهُوَ ٱلْعَزِيزُ ٱلْحَكِيمُ", "note": "الحشر: بتكرار (وما في الأرض)."}, {"surah": 61, "name": "الصف", "ayah": 1, "text": "سَبَّحَ لِلَّهِ مَا فِى ٱلسَّمَٰوَٰتِ وَمَا فِى ٱلْأَرْضِ ۖ وَهُوَ ٱلْعَزِيزُ ٱلْحَكِيمُ", "note": "الصف: مطابقة للحشر بـ (وما في الأرض)."}, {"surah": 62, "name": "الجمعة", "ayah": 1, "text": "يُسَبِّحُ لِلَّهِ مَا فِى ٱلسَّمَٰوَٰتِ وَمَا فِى ٱلْأَرْضِ ٱلْمَلِكِ ٱلْقُدُّوسِ", "note": "الجمعة: بالمضارع (يُسبّح) والملك القدوس."}, {"surah": 64, "name": "التغابن", "ayah": 1, "text": "يُسَبِّحُ لِلَّهِ مَا فِى ٱلسَّمَٰوَٰتِ وَمَا فِى ٱلْأَرْضِ ۖ لَهُ ٱلْمُلْكُ وَلَهُ ٱلْحَمْدُ", "note": "التغابن: بالمضارع (يُسبّح) وله الملك وله الحمد."}]},
+]
+
+
+def _strip_html(raw):
+    import re
+    txt = re.sub(r"<[^>]+>", " ", str(raw or ""))
+    return re.sub(r"\s+", " ", txt).strip()
 
 
 class QuranAPI:
@@ -1974,6 +2272,38 @@ class QuranAPI:
     def build_audio_url(self, reciter, surah_number):
         base = reciter["server"].rstrip("/")
         return f"{base}/{surah_number:03d}.mp3"
+
+    def build_single_ayah_audio_url(self, surah_number, ayah_number):
+        offset = sum(s["ayahs"] for s in SURAHS_LIST if s["number"] < int(surah_number))
+        global_ayah = max(1, min(6236, offset + int(ayah_number)))
+        return f"https://cdn.islamic.network/quran/audio/128/ar.alafasy/{global_ayah}.mp3"
+
+    def get_mutashabihat(self, surah_number, ayah_number):
+        s_num = int(surah_number)
+        a_num = int(ayah_number)
+        for grp in MUTASHABIHAT_GROUPS:
+            vs = grp.get("verses", [])
+            if any(v["surah"] == s_num and v["ayah"] == a_num for v in vs):
+                others = [v for v in vs if not (v["surah"] == s_num and v["ayah"] == a_num)]
+                if others:
+                    return {"title": grp["title"], "others": others}
+        return None
+
+    def fetch_secondary_tafsir(self, surah_number, edition="ibn-kathir"):
+        tid = 14 if edition == "ibn-kathir" else 91
+        url = f"https://api.quran.com/api/v4/tafsirs/{tid}/by_chapter/{int(surah_number)}?per_page=300"
+        result = {}
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": f"QuranMizouh-Enigma2/{PLUGIN_VERSION}"})
+            with urllib.request.urlopen(req, timeout=8) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                for item in data.get("tafsirs", []):
+                    parts = str(item.get("verse_key", "0:0")).split(":")
+                    if len(parts) == 2:
+                        result[int(parts[1])] = _strip_html(item.get("text", ""))
+        except Exception:
+            pass
+        return result
 
     def get_cached_surah_mem(self, surah_number, tafsir_edition="ar.muyassar"):
         return self._surah_mem_cache.get((int(surah_number), str(tafsir_edition)))
@@ -2271,8 +2601,8 @@ QURAN_MIZOUH_EOF
 cat << 'QURAN_MIZOUH_EOF' > "/usr/lib/enigma2/python/Plugins/Extensions/QuranMizouh/reciters_feed.json"
 {
   "plugin": "QuranMizouh",
-  "version": "3.4.0",
-  "updated_at": "2026-11-29",
+  "version": "3.5.0",
+  "updated_at": "2026-12-02",
   "reciters_count": 31,
   "reciters": [
     {
@@ -3443,7 +3773,7 @@ rm -f /tmp/quran_mizouh_icon.b64
 find "$PLUGIN_DIR" -type d -exec chmod 755 {} \;
 find "$PLUGIN_DIR" -type f -exec chmod 644 {} \;
 
-echo ">>> تم تثبيت قارئ القرآن - mizouh المتميز v3.4.0 بنجاح!"
+echo ">>> تم تثبيت قارئ القرآن - mizouh المتميز v3.5.0 بنجاح!"
 echo ">>> جارٍ إعادة تشغيل واجهة Enigma2 بأمان..."
 sleep 2
 if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet enigma2 2>/dev/null; then
