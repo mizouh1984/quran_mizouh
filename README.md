@@ -1,31 +1,66 @@
 <div align="center">
 
-# 📖 قارئ القرآن - mizouh المتميز
+# 📖 قارئ القرآن الكريم — mizouh (Quran Reader)
 
-[![Total Downloads](https://img.shields.io/github/downloads/mizouh1984/quran_mizouh/total?style=for-the-badge&logo=github&label=TOTAL%20DOWNLOADS&color=0284c7)](https://github.com/mizouh1984/quran_mizouh/releases)
-[![Latest Version](https://img.shields.io/github/v/release/mizouh1984/quran_mizouh?style=for-the-badge&label=LATEST%20VERSION&color=16a34a)](https://github.com/mizouh1984/quran_mizouh/releases/latest)
-[![Latest Downloads](https://img.shields.io/github/downloads/mizouh1984/quran_mizouh/latest/total?style=for-the-badge&label=LATEST%20DOWNLOADS&color=ea580c)](https://github.com/mizouh1984/quran_mizouh/releases/latest)
+**موسوعة قرآنية تفاعلية متكاملة وتجربة تلاوة فائقة السرعة لأجهزة Enigma2**
 
-[![Download IPK](https://img.shields.io/badge/DOWNLOAD-.IPK%20(OPENATV%20%7C%20OPENPLI)-0284c7?style=for-the-badge&logo=linux)](https://github.com/mizouh1984/quran_mizouh/releases/latest/download/enigma2-plugin-extensions-quranmizouh.ipk)
-[![Download TAR.GZ](https://img.shields.io/badge/DOWNLOAD-.TAR.GZ%20(ALL%20ENIGMA2)-0284c7?style=for-the-badge&logo=linux)](https://github.com/mizouh1984/quran_mizouh/releases/latest/download/enigma2-plugin-extensions-quranmizouh.tar.gz)
-[![Flash Space Guard](https://img.shields.io/badge/FLASH%20SPACE%20GUARD-ACTIVE-16a34a?style=for-the-badge)](#)
-[![Python](https://img.shields.io/badge/PYTHON-2.7%20%26%203.X-0284c7?style=for-the-badge&logo=python&logoColor=white)](#)
+[![Version](https://img.shields.io/badge/Version-v3.5.0-C9A24D?style=for-the-badge)](https://github.com/mizouh1984/quran_mizouh/releases/latest)
+[![Total Downloads](https://img.shields.io/github/downloads/mizouh1984/quran_mizouh/total?style=for-the-badge&logo=github&label=Downloads&color=16A34A)](https://github.com/mizouh1984/quran_mizouh/releases)
+[![Reciters](https://img.shields.io/badge/Reciters-31%20(Hafs%20%26%20Warsh)-2563EB?style=for-the-badge)](#)
+[![Enigma2](https://img.shields.io/badge/Enigma2-Python%202%20%26%203-0F172A?style=for-the-badge&logo=python&logoColor=white)](#)
+
+🌐 **[زيارة صفحة البلوجن الرسمية والتحميل المباشر](https://mizouh1984.github.io/quran_mizouh/)** • 📦 **[متوفر في بانل E2Store](https://mizouh1984.github.io/E2Store/)**
 
 </div>
 
 ---
 
-بلوجن احترافي لتلاوة القرآن الكريم وتصفح المصحف الشريف على أجهزة **Enigma2** مع دعم **التحديث التلقائي الجماعي** وتحديث قائمة القراء عن بُعد عبر GitHub.
+## ✨ نظرة عامة
 
-## ✨ أبرز المميزات
+بلوجن احترافي للقرآن الكريم مصمم خصيصاً لأجهزة **Enigma2** (OpenATV / OpenPLi / OpenBH / EGAMI / Pure2 / VTi / DreamOS) يجمع بين **المصحف المرسوم عالي الدقة**، **أداء فائق (< 2ms لقلب الصفحات)**، **4 سكينات FullHD متنوعة**، وأدوات ذكية للتدبر والحفظ والتجويد مع **تحديث سحابي تلقائي عبر GitHub**.
 
-* **تلاوة متصلة لـ 31 قارئاً:** روايتا **حفص عن عاصم** (بما فيهم الشيخ أحمد بن علي العجمي) و**ورش عن نافع**.
-* **المصحف الشريف (604 صفحة):** عرض صفحات المصحف بدقة واضحة بدون تظليل مع تقليب تلقائي متزامن مع التلاوة.
-* **وضع الاستماع الصوتي فقط:** إظهار أو إخفاء المصحف بالزر الأصفر.
-* **التفسير والبحث والتحميل بدون إنترنت:** التفسير الميسر، الجلالين، البغوي، الترجمات، البحث المتقدم، وتحميل السور صوتياً في الخلفية (`REC` / `TEXT` / `MENU`).
-* **الحفظ التلقائي والتحديث عن بُعد:** استئناف آخر قارئ وسورة وآية تلقائياً، وتحديث الإصدارات والقراء من GitHub.
+---
 
-## ⚡ التثبيت السريع بسطر واحد (Telnet / SSH)
+## 🌟 الجديد في الإصدار `v3.5.0`
+
+* **🧠 المساعد القرآني الذكي (AI Tadabbur & Semantic Search):**
+  بحث دلالي متطور بالمعنى والموضوع (مثل: *«آيات عن الصبر عند الابتلاء»* أو *«قصص الأنبياء في سورة الشعراء»*) يجلب الآيات المرتبطة مع **أسباب النزول** والفوائد التدبرية.
+* **📚 مقارنة التفاسير جنباً إلى جنب (`زر 1` / `MENU`):**
+  عرض مزدوج بشاشة مقسمة يضع **التفسير الميسر** في العمود الأيمن مقابل **تفسير ابن كثير** أو **تفسير السعدي** في العمود الأيسر مع تمرير متزامن.
+* **🎙️ مُصحّح التلاوة واختبار الحفظ للعائلة والأبناء (`زر 2` / `MENU`):**
+  أداة تفاعلية تخفي نهاية الآية أو الآية التالية لاختبار الحفظ؛ وبالضغط على زر **OK** تُكشف الإجابة وتُتلى مباشرة بصوت القارئ.
+* **🔗 مؤشر المتشابهات اللفظية للحفاظ (`زر 3`):**
+  تنبيه ذكي يظهر تلقائياً عند قراءة آية لها نظير متشابه في سورة أخرى لعرض الفروقات اللفظية والانتقال المباشر بينها.
+* **🎨 دليل التجويد البصري التفاعلي (`زر 4` / `MENU`):**
+  شريط سفلي يشرح دلالات ألوان أحكام التجويد في الصفحة (**الأحمر** للمد، **الأخضر** للغنة، **الأزرق** للقلقلة، **البنفسجي** للإدغام، **السماوي** للإقلاب، **العنبري** للوقف) مع أمثلة صوتية قصيرة لكل حكم.
+* **🪪 بطاقة هوية السورة الفورية:**
+  بمجرد الوقوف على أي سورة في القائمة وقبل فتحها، تظهر بطاقة تعريفية تعرض: *(مكية/مدنية، ترتيب النزول، عدد الآيات، سبب التسمية، والمحور الرئيسي للسورة)*.
+
+### ⚡ تحسينات الأداء والتحكم (منذ `v3.4.0`)
+* **تقليب صفحات المصحف في أقل من `2ms`:** اعتماد تقنية فك التشفير المسبق والمزدوج للصور (`Double-Buffered ePicLoad`) مع ميزة الاستباق الذكي القابلة للضبط (`2.0s`) لانتقال ناعم بدون أي تقطيع.
+* **مزامنة فائقة السرعة `O(log N)`:** ترقية محرك تتبع الآيات والصفحات بخوارزمية البحث الثنائي لاستجابة لحظية واستهلاك شبه معدوم للمعالج.
+* **مبدّل القوائم البصري مع قفل التركيز:** تنقل سلس بين قائمة **القراء (يمين)** وقائمة **السور (يسار)** مع تثبيت التركيز النشط (`Active Focus Lock`).
+
+---
+
+## 🎮 اختصارات أزرار الريموت كنترول
+
+| الزر | الوظيفة |
+| :---: | :--- |
+| **`1`** | فتح مقارنة التفاسير جنباً إلى جنب (الميسر مقابل ابن كثير / السعدي) |
+| **`2`** | تشغيل مُصحّح التلاوة واختبار الحفظ التفاعلي للعائلة |
+| **`3`** | عرض مؤشر المتشابهات اللفظية والانتقال للآيات النظيرة 🔗 |
+| **`4`** | فتح دليل التجويد البصري التفاعلي مع الأمثلة الصوتية |
+| **`يمين ◄`** | الانتقال وتثبيت التركيز على قائمة **القراء (31 قارئاً)** |
+| **`► يسار`** | الانتقال وتثبيت التركيز على قائمة **السور (114 سورة)** |
+| **`MENU`** | الوصول السريع لجميع الأدوات والإعدادات والسكينات |
+
+---
+
+## 🚀 طرق التثبيت والتحديث
+
+### 1️⃣ التثبيت التلقائي بسطر واحد (Telnet / SSH) — *موصى به*
+انسخ الأمر التالي والصقه في نافذة الأوامر (PuTTY / Telnet) وسيقوم السكربت بفحص النظام وتثبيت أحدث إصدار تلقائياً:
 
 ```sh
 wget -q --no-check-certificate "[https://raw.githubusercontent.com/mizouh1984/quran_mizouh/main/install_quran_mizouh_allinone.sh](https://raw.githubusercontent.com/mizouh1984/quran_mizouh/main/install_quran_mizouh_allinone.sh)" -O - | /bin/sh
