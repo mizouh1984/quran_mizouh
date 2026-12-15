@@ -1,6 +1,6 @@
 #!/bin/sh
 # =========================================================================
-# قارئ القرآن - mizouh المتميز (الإصدار v3.5.3) - ملف تثبيت شامل (All-in-One)
+# قارئ القرآن - mizouh المتميز (الإصدار v3.5.4) - ملف تثبيت شامل (All-in-One)
 # مستودع التحديث التلقائي: https://github.com/mizouh1984/quran_mizouh
 # متوافق مع OpenATV / OpenPLi / OpenBH / EGAMI / Pure2 / VTi / DreamOS
 # =========================================================================
@@ -16,7 +16,7 @@ if [ -n "$FREE_KB" ] && [ "$FREE_KB" -lt "$MIN_FREE_KB" ] 2>/dev/null; then
     exit 1
 fi
 
-echo ">>> جارٍ تثبيت قارئ القرآن - mizouh المتميز (الإصدار v3.5.3)..."
+echo ">>> جارٍ تثبيت قارئ القرآن - mizouh المتميز (الإصدار v3.5.4)..."
 rm -rf "$PLUGIN_DIR"
 mkdir -p "$PLUGIN_DIR/locale"
 
@@ -24,7 +24,7 @@ cat << 'QURAN_MIZOUH_EOF' > "/usr/lib/enigma2/python/Plugins/Extensions/QuranMiz
 # -*- coding: utf-8 -*-
 """
 قارئ القرآن - mizouh المتميز (Quran Reader - mizouh Al-Mutamayiz)
-Enigma2 FullHD (1920x1080) Plugin v3.5.3
+Enigma2 FullHD (1920x1080) Plugin v3.5.4
 Performance & Control Architecture:
   1. Double-Buffered Instant Mushaf Page Flipping (< 2ms): Secondary ePicLoad pre-decodes next page in RAM + configurable 2.0s anticipation
   2. Ultra-Fast O(log N) Bisect Recitation Sync (150ms timer, < 0.05ms CPU per tick) + Page-Only fast path (zero ScrollLabel reflow)
@@ -74,7 +74,14 @@ from .locale_loader import LocaleLoader
 config.plugins.quranmizouh = ConfigSubsection()
 config.plugins.quranmizouh.skin_theme = ConfigSelection(default="emerald_gold", choices=SKIN_CHOICES)
 config.plugins.quranmizouh.language = ConfigSelection(default="ar", choices=[("ar", "العربية"), ("en", "English"), ("fr", "Français")])
-config.plugins.quranmizouh.riwaya = ConfigSelection(default="hafs", choices=[("hafs", "حفص عن عاصم"), ("warsh", "ورش عن نافع")])
+config.plugins.quranmizouh.riwaya = ConfigSelection(
+    default="hafs",
+    choices=[
+        ("hafs", "حفص عن عاصم (مصحف المدينة)"),
+        ("warsh", "ورش عن نافع (مصحف ورش)"),
+        ("tajweed", "مصحف التجويد الملون (حركات ملونة)"),
+    ],
+)
 config.plugins.quranmizouh.show_mushaf = ConfigYesNo(default=True)
 config.plugins.quranmizouh.mushaf_mode = ConfigSelection(default="image", choices=[("image", "صورة المصحف الحقيقية"), ("text", "المصحف النصي")])
 config.plugins.quranmizouh.page_turn_lead = ConfigSelection(
@@ -152,11 +159,12 @@ class QuranMizouhMainScreen(Screen):
         # Double-buffered ePicLoad: primary for active page, secondary for pre-decoding NEXT page into RAM (<2ms flip!)
         self.picload = ePicLoad()
         self.next_picload = ePicLoad()
-        self._predecoded_page_num = None
+        self._predecoded_page_key = None
         self._predecoded_pixmap = None
-        self._predecoding_page_num = None
+        self._predecoding_page_key = None
         self._pending_predecode_path = None
         self._pending_predecode_num = None
+        self._pending_predecode_edition = None
 
         # Restore persistent Auto-Resume listening position (last_reciter, last_surah, last_ayah)
         saved_reciter_id = (restore_state or {}).get("reciter_id") or (config.plugins.quranmizouh.last_reciter.value or "").strip()
@@ -166,7 +174,12 @@ class QuranMizouhMainScreen(Screen):
 
         matched_global = self.api.find_reciter_by_id(saved_reciter_id) if saved_reciter_id else None
         if matched_global and not restore_state:
-            saved_riwaya = matched_global.get("riwaya") or saved_riwaya
+            rec_riwaya = matched_global.get("riwaya") or "hafs"
+            if saved_riwaya == "tajweed":
+                if rec_riwaya != "hafs":
+                    saved_riwaya = rec_riwaya
+            else:
+                saved_riwaya = rec_riwaya
 
         self.riwaya = saved_riwaya
         self.show_mushaf = config.plugins.quranmizouh.show_mushaf.value
@@ -191,8 +204,8 @@ class QuranMizouhMainScreen(Screen):
         self._play_gen = 0
         self._page_req_gen = 0
         self._loaded_surah_num = 0
-        self._inflight_page_num = None
-        self._last_decoded_page_num = None
+        self._inflight_page_key = None
+        self._last_decoded_page_key = None
         self._mushaf_text_loaded_surah = None
         self._surah_list_populated = False
         self._last_pos_save_ts = 0.0
@@ -208,7 +221,6 @@ class QuranMizouhMainScreen(Screen):
         self._pending_surah_payload = None
         self._pending_timings_payload = None
         self._pending_decoded_page = None
-        self._pending_decoded_page_num = None
         self._pending_search_results = None
 
         # Explicit playback state machine: "stopped" | "switching" | "buffering" | "playing" | "paused"
@@ -223,6 +235,8 @@ class QuranMizouhMainScreen(Screen):
 
         self.reciters = self.api.get_reciters_by_riwaya(self.riwaya)
         self.current_reciter = next((r for r in self.reciters if r["id"] == saved_reciter_id), self.reciters[0])
+        self._last_hafs_reciter_id = self.current_reciter["id"] if self.riwaya in ("hafs", "tajweed") else ""
+        self._last_warsh_reciter_id = self.current_reciter["id"] if self.riwaya == "warsh" else ""
 
         self["header_title"] = Label(f"قارئ القرآن - mizouh المتميز   v{PLUGIN_VERSION}")
         self["riwaya_label"] = Label("")
@@ -390,6 +404,14 @@ class QuranMizouhMainScreen(Screen):
         if config.plugins.quranmizouh.auto_update.value:
             self.start_background_update_check()
 
+    def _riwaya_display_title(self, mode=None):
+        m = mode or self.riwaya
+        if m == "tajweed":
+            return "مصحف التجويد الملون"
+        if m == "warsh":
+            return "ورش عن نافع"
+        return "حفص عن عاصم"
+
     def _update_pane_focus_ui(self, announce=True):
         """Visually highlights the active pane (Right=Reciters, Left=Surahs) and locks cursor to it."""
         is_reciters = self.active_pane == "reciters"
@@ -399,14 +421,14 @@ class QuranMizouhMainScreen(Screen):
         except Exception:
             pass
 
-        riwaya_title = "حفص عن عاصم" if self.riwaya == "hafs" else "ورش عن نافع"
+        riwaya_title = self._riwaya_display_title()
         if is_reciters:
             self["pane_bar_reciters"].show()
             self["pane_bar_surahs"].hide()
             self["pane_btn_reciters"].setText("● ▶ يمين: القراء")
             self["pane_btn_surahs"].setText("◀ يسار: السور")
             self["reciter_title"].setText(f"▶ القراء ({riwaya_title} · {len(self.reciters)}) [نشط]")
-            self["surah_title"].setText(f"سور القرآن الكريم (114)")
+            self["surah_title"].setText("سور القرآن الكريم (114)")
             if announce:
                 self["status_bar"].setText("▶ القائمة النشطة: القراء — ▲▼ للاختيار · OK للتشغيل")
         else:
@@ -447,6 +469,8 @@ class QuranMizouhMainScreen(Screen):
         self["key_yellow"].setText("إخفاء المصحف" if self.show_mushaf else "إظهار المصحف")
         if self.riwaya == "hafs":
             self["key_blue"].setText("تحويل إلى ورش")
+        elif self.riwaya == "warsh":
+            self["key_blue"].setText("مصحف التجويد الملون")
         else:
             self["key_blue"].setText("تحويل إلى حفص")
 
@@ -562,12 +586,13 @@ class QuranMizouhMainScreen(Screen):
 
     def on_next_mushaf_predecoded(self, picInfo=None):
         ptr = self.next_picload.getData()
-        if ptr is not None and self._predecoding_page_num is not None:
-            self._predecoded_page_num = self._predecoding_page_num
+        if ptr is not None and self._predecoding_page_key is not None:
+            self._predecoded_page_key = self._predecoding_page_key
             self._predecoded_pixmap = ptr
+            target_key = (self.riwaya, self.current_page)
             # If recitation already arrived at this page while it finished decoding, blit immediately!
-            if self.show_mushaf and self.mushaf_mode == "image" and self._predecoded_page_num == self.current_page and self._last_decoded_page_num != self.current_page:
-                self._last_decoded_page_num = self.current_page
+            if self.show_mushaf and self.mushaf_mode == "image" and self._predecoded_page_key == target_key and self._last_decoded_page_key != target_key:
+                self._last_decoded_page_key = target_key
                 self["mushaf_page"].instance.setPixmap(ptr)
                 self._schedule_next_page_predecode(self.current_page + 1)
 
@@ -576,20 +601,25 @@ class QuranMizouhMainScreen(Screen):
             return
         if next_page < 1 or next_page > 604:
             return
-        if self._predecoded_page_num == next_page or self._predecoding_page_num == next_page:
+        edition = self.riwaya
+        next_key = (edition, next_page)
+        if self._predecoded_page_key == next_key or self._predecoding_page_key == next_key:
             return
-        cached = self.offline.get_cached_mushaf_page(next_page)
+        cached = self.offline.get_cached_mushaf_page(next_page, edition)
         if cached:
-            self._predecoding_page_num = next_page
+            self._predecoding_page_key = next_key
             self.next_picload.startDecode(cached)
 
     def _start_predecode_ready_page(self):
         path = self._pending_predecode_path
         page_num = self._pending_predecode_num
+        edition = self._pending_predecode_edition
         self._pending_predecode_path = None
         self._pending_predecode_num = None
-        if path and page_num == self.current_page + 1 and self._predecoded_page_num != page_num:
-            self._predecoding_page_num = page_num
+        self._pending_predecode_edition = None
+        next_key = (edition, page_num)
+        if path and edition == self.riwaya and page_num == self.current_page + 1 and self._predecoded_page_key != next_key:
+            self._predecoding_page_key = next_key
             self.next_picload.startDecode(path)
 
     def populate_lists(self, keep_current=False):
@@ -599,7 +629,7 @@ class QuranMizouhMainScreen(Screen):
         if not keep_current or self.current_reciter["id"] not in [r["id"] for r in self.reciters]:
             self.current_reciter = self.reciters[0]
 
-        riwaya_title = "رواية حفص عن عاصم" if self.riwaya == "hafs" else "رواية ورش عن نافع"
+        riwaya_title = self._riwaya_display_title()
         self["reciter_list"].setList([(r["name_ar"], r) for r in self.reciters])
         idx_rec = next((i for i, r in enumerate(self.reciters) if r["id"] == self.current_reciter["id"]), 0)
         try:
@@ -639,7 +669,7 @@ class QuranMizouhMainScreen(Screen):
             self["tafsir_text"].hide()
             self["audio_only_status"].show()
             surah_meta = SURAHS_LIST[self.current_surah - 1]
-            riwaya_title = "حفص عن عاصم" if self.riwaya == "hafs" else "ورش عن نافع"
+            riwaya_title = self._riwaya_display_title()
             self["audio_only_status"].setText(
                 f"وضع الاستماع الصوتي (بدون إظهار المصحف)\n\nسورة {surah_meta['name_ar']}\nالقارئ: {self.current_reciter['name_ar']} ({riwaya_title})"
             )
@@ -653,7 +683,7 @@ class QuranMizouhMainScreen(Screen):
             self["mushaf_text"].hide()
             self["mushaf_page"].show()
             if trigger_image:
-                self.render_mushaf_page_image(self.current_page)
+                self.render_mushaf_page_image(self.current_page, force=True)
         else:
             self["mushaf_page"].hide()
             self["mushaf_text"].show()
@@ -661,6 +691,7 @@ class QuranMizouhMainScreen(Screen):
 
     def _prefetch_upcoming_pages(self, start_page, expected_gen):
         """Downloads next 3 Mushaf pages + next Surah's start page in background & pre-decodes next page."""
+        edition = self.riwaya
         pages = [p for p in (start_page, start_page + 1, start_page + 2) if 1 <= p <= 604]
         if self.current_surah < 114:
             next_surah_page = SURAHS_LIST[self.current_surah].get("page", 0)
@@ -672,14 +703,15 @@ class QuranMizouhMainScreen(Screen):
         def _worker():
             time.sleep(0.08)
             for idx, p in enumerate(pages):
-                if expected_gen != self._page_req_gen:
+                if expected_gen != self._page_req_gen or edition != self.riwaya:
                     return
-                cached = self.offline.get_cached_mushaf_page(p)
+                cached = self.offline.get_cached_mushaf_page(p, edition)
                 if not cached:
-                    cached = self.offline.get_or_download_mushaf_page(p)
-                if idx == 0 and cached and expected_gen == self._page_req_gen and p == self.current_page + 1:
+                    cached = self.offline.get_or_download_mushaf_page(p, edition)
+                if idx == 0 and cached and expected_gen == self._page_req_gen and edition == self.riwaya and p == self.current_page + 1:
                     self._pending_predecode_path = cached
                     self._pending_predecode_num = p
+                    self._pending_predecode_edition = edition
                     self.predecode_ready_timer.start(10, True)
 
         threading.Thread(target=_worker, daemon=True).start()
@@ -687,63 +719,66 @@ class QuranMizouhMainScreen(Screen):
     def render_mushaf_page_image(self, page_num, force=False):
         """
         Instant double-buffered blit (< 2ms when pre-decoded!), fast local decode (< 20ms),
-        or non-blocking priority download for active Mushaf page (never cancels its own in-flight download).
+        or non-blocking priority download for active Mushaf edition (Hafs / Warsh / Tajweed).
         """
         if not self.show_mushaf or self.mushaf_mode != "image":
             return
-        if not force and self._last_decoded_page_num == page_num:
+        edition = self.riwaya
+        page_key = (edition, page_num)
+        if not force and self._last_decoded_page_key == page_key:
             return
-        if not force and self._inflight_page_num == page_num:
+        if not force and self._inflight_page_key == page_key:
             return
 
         self._page_req_gen += 1
         req_gen = self._page_req_gen
-        self._inflight_page_num = None
+        self._inflight_page_key = None
 
         # FAST PATH 1: Already pre-decoded in secondary buffer -> INSTANT < 2ms pixmap swap!
-        if self._predecoded_page_num == page_num and self._predecoded_pixmap is not None:
+        if self._predecoded_page_key == page_key and self._predecoded_pixmap is not None:
             ptr = self._predecoded_pixmap
             self._predecoded_pixmap = None
-            self._predecoded_page_num = None
-            self._predecoding_page_num = None
-            self._last_decoded_page_num = page_num
+            self._predecoded_page_key = None
+            self._predecoding_page_key = None
+            self._last_decoded_page_key = page_key
             self["mushaf_page"].instance.setPixmap(ptr)
             self._schedule_next_page_predecode(page_num + 1)
             self._prefetch_upcoming_pages(page_num + 1, req_gen)
             return
 
         # FAST PATH 2: Cached on HDD/USB -> immediate decode + background prefetch of next pages
-        cached_path = self.offline.get_cached_mushaf_page(page_num)
+        cached_path = self.offline.get_cached_mushaf_page(page_num, edition)
         if cached_path:
-            self._last_decoded_page_num = page_num
+            self._last_decoded_page_key = page_key
             self.picload.startDecode(cached_path)
             self._prefetch_upcoming_pages(page_num + 1, req_gen)
             return
 
         # PATH 3: Priority background download without blocking GUI
-        self._inflight_page_num = page_num
+        self._inflight_page_key = page_key
 
         def _dl_worker():
-            path = self.offline.get_or_download_mushaf_page(page_num)
-            if self._inflight_page_num == page_num:
-                self._inflight_page_num = None
-            if path and req_gen == self._page_req_gen and page_num == self.current_page:
-                self._pending_decoded_page = path
-                self._pending_decoded_page_num = page_num
+            path = self.offline.get_or_download_mushaf_page(page_num, edition)
+            if self._inflight_page_key == page_key:
+                self._inflight_page_key = None
+            if path and req_gen == self._page_req_gen and edition == self.riwaya and page_num == self.current_page:
+                self._pending_decoded_page = (path, page_num, edition)
                 self.page_ready_timer.start(10, True)
                 self._prefetch_upcoming_pages(page_num + 1, req_gen)
 
         threading.Thread(target=_dl_worker, daemon=True).start()
 
     def _decode_ready_page(self):
-        path = self._pending_decoded_page
-        page_num = self._pending_decoded_page_num
+        payload = self._pending_decoded_page
         self._pending_decoded_page = None
-        self._pending_decoded_page_num = None
-        if self._inflight_page_num == page_num:
-            self._inflight_page_num = None
-        if path and os.path.exists(path) and page_num == self.current_page:
-            self._last_decoded_page_num = page_num
+        if not payload:
+            return
+        path, page_num, edition = payload
+        page_key = (edition, page_num)
+        if self._inflight_page_key == page_key:
+            self._inflight_page_key = None
+        if path and os.path.exists(path) and edition == self.riwaya and page_num == self.current_page:
+            self._last_decoded_page_key = page_key
             self.picload.startDecode(path)
 
     def _compute_ayah_weight_ranges(self):
@@ -802,7 +837,7 @@ class QuranMizouhMainScreen(Screen):
         self["tafsir_text"].setText("")
 
         # Give Mushaf page download a brief head start when not cached locally
-        need_page_priority = (self.show_mushaf and self.mushaf_mode == "image" and not self.offline.get_cached_mushaf_page(self.current_page))
+        need_page_priority = (self.show_mushaf and self.mushaf_mode == "image" and not self.offline.get_cached_mushaf_page(self.current_page, self.riwaya))
 
         # Step 4: Fetch disk cache or network JSON asynchronously in background thread
         def _surah_worker():
@@ -841,7 +876,7 @@ class QuranMizouhMainScreen(Screen):
 
     def _flip_page_only(self, new_page):
         """Ultra-lightweight page-only swap: zero ScrollLabel reflow when anticipating next page!"""
-        if new_page == self.current_page and self._last_decoded_page_num == new_page:
+        if new_page == self.current_page and self._last_decoded_page_key == (self.riwaya, new_page):
             return
         self.current_page = new_page
         surah_meta = SURAHS_LIST[self.current_surah - 1]
@@ -856,7 +891,7 @@ class QuranMizouhMainScreen(Screen):
         ayah = self.ayahs_data[idx]
         tafsir = self.tafsirs_data[idx] if idx < len(self.tafsirs_data) else {"text": ""}
         new_page = override_page if override_page is not None else ayah.get("page", self.current_page)
-        page_changed = force_page_reload or (new_page != self.current_page) or (self._last_decoded_page_num != new_page)
+        page_changed = force_page_reload or (new_page != self.current_page) or (self._last_decoded_page_key != (self.riwaya, new_page))
         self.current_page = new_page
 
         surah_meta = SURAHS_LIST[self.current_surah - 1]
@@ -944,7 +979,7 @@ class QuranMizouhMainScreen(Screen):
         reciter = dict(self.current_reciter)
         surah_num = int(self.current_surah)
         surah_name = SURAHS_LIST[surah_num - 1]["name_ar"]
-        riwaya_short = "حفص" if self.riwaya == "hafs" else "ورش"
+        riwaya_short = "مصحف التجويد" if self.riwaya == "tajweed" else ("ورش" if self.riwaya == "warsh" else "حفص")
 
         # Immediately stop old service while state is "switching" so hardware DVB audio decoder flushes cleanly
         self.play_state = "switching"
@@ -1031,7 +1066,7 @@ class QuranMizouhMainScreen(Screen):
         self._prebuffer_next_surah_async(reciter, surah_num, play_gen)
 
         # Give Mushaf page image priority over background timings fetch when page is not cached yet
-        need_page_priority = (self.show_mushaf and self.mushaf_mode == "image" and not self.offline.get_cached_mushaf_page(self.current_page))
+        need_page_priority = (self.show_mushaf and self.mushaf_mode == "image" and not self.offline.get_cached_mushaf_page(self.current_page, self.riwaya))
 
         def _timings_worker():
             if need_page_priority:
@@ -1374,20 +1409,55 @@ class QuranMizouhMainScreen(Screen):
         self.update_display_mode()
 
     def toggle_riwaya(self):
-        """Reliably switches Hafs <-> Warsh, updates reciter list to index 0, saves position, and plays immediately!"""
-        next_riwaya = "warsh" if self.riwaya == "hafs" else "hafs"
+        """Blue Button 3-Way Cycle: Hafs -> Warsh -> Color-Coded Tajweed Mushaf -> Hafs."""
+        prev_riwaya = self.riwaya
+        if self.current_reciter:
+            if prev_riwaya == "warsh":
+                self._last_warsh_reciter_id = self.current_reciter.get("id", "")
+            else:
+                self._last_hafs_reciter_id = self.current_reciter.get("id", "")
+
+        if prev_riwaya == "hafs":
+            next_riwaya = "warsh"
+        elif prev_riwaya == "warsh":
+            next_riwaya = "tajweed"
+        else:
+            next_riwaya = "hafs"
+
         next_reciters = self.api.get_reciters_by_riwaya(next_riwaya)
         if not next_reciters:
             self["status_bar"].setText("تعذر تحميل قائمة القراء لهذه الرواية")
             return
+
         self.riwaya = next_riwaya
         self.reciters = next_reciters
-        self.current_reciter = self.reciters[0]
+        audio_unchanged = (prev_riwaya in ("hafs", "tajweed")) and (next_riwaya in ("hafs", "tajweed"))
+
+        if audio_unchanged and self.current_reciter and any(r["id"] == self.current_reciter["id"] for r in next_reciters):
+            pass
+        else:
+            pref_id = self._last_warsh_reciter_id if next_riwaya == "warsh" else self._last_hafs_reciter_id
+            matched_pref = next((r for r in next_reciters if r["id"] == pref_id), None)
+            self.current_reciter = matched_pref or next_reciters[0]
+
+        if next_riwaya == "tajweed":
+            self.show_mushaf = True
+            self.mushaf_mode = "image"
+            config.plugins.quranmizouh.show_mushaf.value = True
+            config.plugins.quranmizouh.mushaf_mode.value = "image"
+            config.plugins.quranmizouh.show_mushaf.save()
+            config.plugins.quranmizouh.mushaf_mode.save()
+
+        self._predecoded_page_key = None
+        self._predecoding_page_key = None
+        self._predecoded_pixmap = None
         self.save_playback_position(flush_disk=False)
-        self.populate_lists(keep_current=False)
-        riwaya_title = "حفص عن عاصم" if self.riwaya == "hafs" else "ورش عن نافع"
+        self.populate_lists(keep_current=audio_unchanged)
+        self.update_display_mode(trigger_image=True)
+        riwaya_title = self._riwaya_display_title()
         self["status_bar"].setText(f"تم التحويل إلى {riwaya_title} · {self.current_reciter['name_ar']}")
-        self.play_continuous_surah()
+        if not audio_unchanged or self.play_state == "stopped":
+            self.play_continuous_surah()
 
     def switch_pane_reciters(self):
         """RIGHT button: focuses the Reciters list with immediate visual highlight & cursor lock."""
@@ -1450,8 +1520,12 @@ class QuranMizouhMainScreen(Screen):
                     self.toggle_play_pause()
                     return
                 self.current_reciter = chosen
+                if self.riwaya == "warsh":
+                    self._last_warsh_reciter_id = chosen.get("id", "")
+                else:
+                    self._last_hafs_reciter_id = chosen.get("id", "")
                 self.save_playback_position(flush_disk=False)
-                riwaya_title = "رواية حفص عن عاصم" if self.riwaya == "hafs" else "رواية ورش عن نافع"
+                riwaya_title = self._riwaya_display_title()
                 self["riwaya_label"].setText(f"{riwaya_title}  ·  {self.current_reciter['name_ar']}")
                 self.play_continuous_surah()
         else:
@@ -1610,8 +1684,13 @@ class QuranMizouhMainScreen(Screen):
             self.offline = OfflineManager(config.plugins.quranmizouh.storage_path.value)
             new_riwaya = config.plugins.quranmizouh.riwaya.value
             if new_riwaya != self.riwaya:
+                prev_r = self.riwaya
                 self.riwaya = new_riwaya
-                self.populate_lists(keep_current=False)
+                same_audio_group = (prev_r in ("hafs", "tajweed")) and (new_riwaya in ("hafs", "tajweed"))
+                self._predecoded_page_key = None
+                self._predecoding_page_key = None
+                self._predecoded_pixmap = None
+                self.populate_lists(keep_current=same_audio_group)
             self.save_playback_position(flush_disk=True)
 
             if new_skin != self.skin_theme:
@@ -1631,7 +1710,7 @@ class QuranMizouhMainScreen(Screen):
                 self.session.open(QuranMizouhMainScreen, restore_state=state)
                 return
 
-            self.update_display_mode()
+            self.update_display_mode(trigger_image=True)
 
     def check_update_now(self):
         self["status_bar"].setText("جارٍ فحص التحديثات من GitHub...")
@@ -1726,7 +1805,7 @@ class QuranMizouhMenuScreen(ConfigListScreen, Screen):
             getConfigListEntry("سرعة قلب صفحة المصحف مع القارئ", config.plugins.quranmizouh.page_turn_lead),
             getConfigListEntry("مظهر الواجهة (السكين / Skin)", config.plugins.quranmizouh.skin_theme),
             getConfigListEntry("التحديث التلقائي الدوري عبر GitHub", config.plugins.quranmizouh.auto_update),
-            getConfigListEntry("الرواية الافتراضية (حفص / ورش)", config.plugins.quranmizouh.riwaya),
+            getConfigListEntry("الرواية / المصحف (حفص / ورش / التجويد)", config.plugins.quranmizouh.riwaya),
             getConfigListEntry("إظهار المصحف الشريف أثناء التلاوة", config.plugins.quranmizouh.show_mushaf),
             getConfigListEntry("نمط المصحف (صورة حقيقية / نص)", config.plugins.quranmizouh.mushaf_mode),
             getConfigListEntry("مصدر التفسير / الترجمة", config.plugins.quranmizouh.tafsir_edition),
@@ -2344,7 +2423,7 @@ cat << 'QURAN_MIZOUH_EOF' > "/usr/lib/enigma2/python/Plugins/Extensions/QuranMiz
 # -*- coding: utf-8 -*-
 # الإصدار الرسمي وإعدادات مستودع التحديث التلقائي عبر GitHub
 
-PLUGIN_VERSION = "3.5.3"
+PLUGIN_VERSION = "3.5.4"
 GITHUB_USER = "mizouh1984"
 GITHUB_REPO = "quran_mizouh"
 GITHUB_BRANCH = "main"
@@ -2488,6 +2567,7 @@ SURAHS_LIST = [
 # Built-in fallback reciters (guarantees BOTH Hafs & Warsh always load reliably!)
 BUILTIN_RECITERS = [
     {"id": "afasy-hafs", "name_ar": "مشاري راشد العفاسي", "name_en": "Mishary Rashid Alafasy", "riwaya": "hafs", "server": "https://server8.mp3quran.net/afs/", "quran_com_id": 7},
+    {"id": "ali-jaber-hafs", "name_ar": "علي عبد الله جابر", "name_en": "Ali Abdullah Jaber", "riwaya": "hafs", "server": "https://server11.mp3quran.net/a_jbr/", "quran_com_id": 0},
     {"id": "ajmy-hafs", "name_ar": "أحمد بن علي العجمي", "name_en": "Ahmad bin Ali Al-Ajmy", "riwaya": "hafs", "server": "https://server10.mp3quran.net/ajm/", "quran_com_id": 0},
     {"id": "abdulbasit-hafs", "name_ar": "عبد الباسط عبد الصمد (مرتل)", "name_en": "Abdul Basit (Murattal)", "riwaya": "hafs", "server": "https://server7.mp3quran.net/basit/", "quran_com_id": 2},
     {"id": "abdulbasit-mujawwad", "name_ar": "عبد الباسط عبد الصمد (مجود)", "name_en": "Abdul Basit (Mujawwad)", "riwaya": "hafs", "server": "https://server7.mp3quran.net/basit/Almusshaf-Al-Mojawwad/", "quran_com_id": 1},
@@ -2508,6 +2588,17 @@ BUILTIN_RECITERS = [
     {"id": "ayyub-hafs", "name_ar": "محمد أيوب", "name_en": "Muhammad Ayyub", "riwaya": "hafs", "server": "https://server8.mp3quran.net/ayyub/", "quran_com_id": 0},
     {"id": "hudhaify-hafs", "name_ar": "علي الحذيفي", "name_en": "Ali Al-Hudhaify", "riwaya": "hafs", "server": "https://server9.mp3quran.net/hthfi/", "quran_com_id": 0},
     {"id": "jaleel-hafs", "name_ar": "خالد الجليل", "name_en": "Khalid Al-Jaleel", "riwaya": "hafs", "server": "https://server10.mp3quran.net/jleel/", "quran_com_id": 0},
+    {"id": "jibreel-hafs", "name_ar": "محمد جبريل", "name_en": "Muhammad Jibreel", "riwaya": "hafs", "server": "https://cdn.mp3quran.net/audio/muhammad-jibreel/r1/", "quran_com_id": 0},
+    {"id": "mustafa-ismail-hafs", "name_ar": "مصطفى إسماعيل", "name_en": "Mustafa Ismail", "riwaya": "hafs", "server": "https://cdn.mp3quran.net/audio/mustafa-ismail/r1/", "quran_com_id": 0},
+    {"id": "tablawi-hafs", "name_ar": "محمد الطبلاوي", "name_en": "Muhammad Al-Tablawi", "riwaya": "hafs", "server": "https://cdn.mp3quran.net/audio/muhammad-tablawi/r1/", "quran_com_id": 0},
+    {"id": "banna-hafs", "name_ar": "محمود علي البنا", "name_en": "Mahmoud Ali Al-Banna", "riwaya": "hafs", "server": "https://cdn.mp3quran.net/audio/mahmoud-banna/r1/", "quran_com_id": 0},
+    {"id": "qasim-hafs", "name_ar": "عبد المحسن القاسم", "name_en": "Abdul Mohsen Al-Qasim", "riwaya": "hafs", "server": "https://cdn.mp3quran.net/audio/abdulmohsen-qasim/r1/", "quran_com_id": 0},
+    {"id": "juhani-hafs", "name_ar": "عبد الله عواد الجهني", "name_en": "Abdullah Awwad Al-Juhani", "riwaya": "hafs", "server": "https://cdn.mp3quran.net/audio/abdullah-juhani/r1/", "quran_com_id": 0},
+    {"id": "basfar-hafs", "name_ar": "عبد الله بصفر", "name_en": "Abdullah Basfar", "riwaya": "hafs", "server": "https://cdn.mp3quran.net/audio/abdullah-basfar/r1/", "quran_com_id": 0},
+    {"id": "tunaiji-hafs", "name_ar": "خليفة الطنيجي", "name_en": "Khalifa Al-Tunaiji", "riwaya": "hafs", "server": "https://cdn.mp3quran.net/audio/khalifa-tunaiji/r1/", "quran_com_id": 0},
+    {"id": "yamani-hafs", "name_ar": "وديع اليمني", "name_en": "Wadih Al-Yamani", "riwaya": "hafs", "server": "https://cdn.mp3quran.net/audio/wadee-yamani/r1/", "quran_com_id": 0},
+    {"id": "nafees-hafs", "name_ar": "أحمد النفيس", "name_en": "Ahmed Al-Nafees", "riwaya": "hafs", "server": "https://cdn.mp3quran.net/audio/ahmad-nufais/r1/", "quran_com_id": 0},
+    {"id": "mousa-hafs", "name_ar": "عبد الله الموسى", "name_en": "Abdullah Al-Mousa", "riwaya": "hafs", "server": "https://cdn.mp3quran.net/audio/abdullah-mousa/r1/", "quran_com_id": 0},
     {"id": "qazabri-warsh", "name_ar": "عمر القزابري", "name_en": "Omar Al-Qazabri", "riwaya": "warsh", "server": "https://server9.mp3quran.net/omar_warsh/", "quran_com_id": 0},
     {"id": "yassin-warsh", "name_ar": "ياسين الجزائري", "name_en": "Yassin Al-Jazaery", "riwaya": "warsh", "server": "https://server11.mp3quran.net/qari/", "quran_com_id": 0},
     {"id": "kouchi-warsh", "name_ar": "العيون الكوشي", "name_en": "Laayoun El-Kouchi", "riwaya": "warsh", "server": "https://server11.mp3quran.net/koshi/", "quran_com_id": 0},
@@ -2518,6 +2609,9 @@ BUILTIN_RECITERS = [
     {"id": "hsain-warsh", "name_ar": "عبد الحميد احساين (ورش)", "name_en": "Abdelhamid Hssain (Warsh)", "riwaya": "warsh", "server": "https://server12.mp3quran.net/hsn/", "quran_com_id": 0},
     {"id": "daif-warsh", "name_ar": "محمد السيد ضيف (ورش)", "name_en": "Mohamed Sayed Daif (Warsh)", "riwaya": "warsh", "server": "https://server11.mp3quran.net/m_daif/", "quran_com_id": 0},
     {"id": "souilass-warsh", "name_ar": "يونس اسويلص (ورش)", "name_en": "Younes Souilass (Warsh)", "riwaya": "warsh", "server": "https://server16.mp3quran.net/souilass/Rewayat-Warsh-A-n-Nafi/", "quran_com_id": 0},
+    {"id": "benkirane-warsh", "name_ar": "عبد المجيب بنكيران (ورش)", "name_en": "Abdelmoujib Benkirane (Warsh)", "riwaya": "warsh", "server": "https://cdn.mp3quran.net/audio/abdelmoujib-benkirane/r1/", "quran_com_id": 0},
+    {"id": "gharbi-warsh", "name_ar": "مصطفى غربي (ورش)", "name_en": "Mustapha Gharbi (Warsh)", "riwaya": "warsh", "server": "https://cdn.mp3quran.net/audio/mustapha-gharbi/r1/", "quran_com_id": 0},
+    {"id": "saayed-warsh", "name_ar": "محمد سايد (ورش)", "name_en": "Muhammad Saayed (Warsh)", "riwaya": "warsh", "server": "https://cdn.mp3quran.net/audio/muhammad-saayed/r1/", "quran_com_id": 0},
 ]
 
 MUTASHABIHAT_GROUPS = [
@@ -2587,6 +2681,8 @@ class QuranAPI:
 
     def get_reciters_by_riwaya(self, riwaya="hafs"):
         target = str(riwaya or "hafs").strip().lower()
+        if target == "tajweed":
+            target = "hafs"
         return [r for r in self.reciters if str(r.get("riwaya", "")).strip().lower() == target]
 
     def build_audio_url(self, reciter, surah_number):
@@ -2815,54 +2911,99 @@ class OfflineManager:
         except OSError:
             pass
 
-    def get_cached_mushaf_page(self, page_number):
-        target = os.path.join(self.pages_dir, f"page_{page_number:03d}.jpg")
-        if page_number in self._known_cached_pages:
-            return target
-        if os.path.exists(target) and os.path.getsize(target) > 2048:
-            self._known_cached_pages.add(page_number)
-            return target
+    def _normalize_edition(self, edition="hafs"):
+        ed = str(edition or "hafs").strip().lower()
+        if ed in ("warsh", "tajweed"):
+            return ed
+        return "hafs"
+
+    def _edition_pages_dir(self, edition="hafs"):
+        ed = self._normalize_edition(edition)
+        if ed == "tajweed":
+            return os.path.join(self.base_dir, "mushaf_pages_tajweed")
+        if ed == "warsh":
+            return os.path.join(self.base_dir, "mushaf_pages_warsh")
+        return self.pages_dir
+
+    def get_cached_mushaf_page(self, page_number, edition="hafs"):
+        ed = self._normalize_edition(edition)
+        key = (ed, int(page_number))
+        ed_dir = self._edition_pages_dir(ed)
+        target_png = os.path.join(ed_dir, f"page_{int(page_number):03d}.png")
+        if key in self._known_cached_pages:
+            if os.path.exists(target_png):
+                return target_png
+        if os.path.exists(target_png) and os.path.getsize(target_png) > 2048:
+            self._known_cached_pages.add(key)
+            return target_png
+        if ed == "hafs":
+            legacy_jpg = os.path.join(ed_dir, f"page_{int(page_number):03d}.jpg")
+            if os.path.exists(legacy_jpg) and os.path.getsize(legacy_jpg) > 2048:
+                self._known_cached_pages.add(key)
+                return legacy_jpg
         return None
 
-    def get_or_download_mushaf_page(self, page_number):
+    def get_or_download_mushaf_page(self, page_number, edition="hafs"):
         self._ensure_dirs()
-        cached = self.get_cached_mushaf_page(page_number)
+        ed = self._normalize_edition(edition)
+        p_num = max(1, min(604, int(page_number)))
+        cached = self.get_cached_mushaf_page(p_num, ed)
         if cached:
             return cached
 
+        ed_dir = self._edition_pages_dir(ed)
+        try:
+            os.makedirs(ed_dir, exist_ok=True)
+        except OSError:
+            pass
+
+        key = (ed, p_num)
         with self._page_lock:
-            already_inflight = page_number in self._inflight_pages
+            already_inflight = key in self._inflight_pages
             if not already_inflight:
-                self._inflight_pages.add(page_number)
+                self._inflight_pages.add(key)
 
         # If a background prefetch is already downloading this exact page, wait briefly for it instead of dropping!
         if already_inflight:
             for _ in range(40):
                 time.sleep(0.1)
-                cached = self.get_cached_mushaf_page(page_number)
+                cached = self.get_cached_mushaf_page(p_num, ed)
                 if cached:
                     return cached
                 with self._page_lock:
-                    if page_number not in self._inflight_pages:
+                    if key not in self._inflight_pages:
                         break
-            return self.get_cached_mushaf_page(page_number)
+            return self.get_cached_mushaf_page(p_num, ed)
 
-        target = os.path.join(self.pages_dir, f"page_{page_number:03d}.jpg")
+        target = os.path.join(ed_dir, f"page_{p_num:03d}.png")
         tmp = f"{target}.part"
-        mirrors = [
-            f"https://www.mp3quran.net/api/quran_pages_arabic/{page_number:03d}.jpg",
-            f"https://android.quran.com/data/width_1024/page{page_number:03d}.png",
-            f"https://quran.ksu.edu.sa/png_big/{page_number}.png",
-        ]
+        if ed == "tajweed":
+            mirrors = [
+                f"https://cdn.jsdelivr.net/gh/QuranHub/quran-pages-images@main/ayat/tajweed/{p_num}.png",
+                f"https://raw.githubusercontent.com/QuranHub/quran-pages-images/main/ayat/tajweed/{p_num}.png",
+                f"https://quran.ksu.edu.sa/tajweed_png/{p_num}.png",
+            ]
+        elif ed == "warsh":
+            mirrors = [
+                f"https://cdn.jsdelivr.net/gh/QuranHub/quran-pages-images@main/ayat/warsh/{p_num}.png",
+                f"https://raw.githubusercontent.com/QuranHub/quran-pages-images/main/ayat/warsh/{p_num}.png",
+                f"https://cdn.jsdelivr.net/gh/QuranHub/quran-pages-images@main/ayat/hafs/{p_num}.png",
+            ]
+        else:
+            mirrors = [
+                f"https://cdn.jsdelivr.net/gh/QuranHub/quran-pages-images@main/ayat/hafs/{p_num}.png",
+                f"https://quran.ksu.edu.sa/png_big/{p_num}.png",
+                f"https://android.quran.com/data/width_1024/page{p_num:03d}.png",
+            ]
         try:
             for url in mirrors:
                 try:
                     req = urllib.request.Request(url, headers={"User-Agent": f"QuranMizouh-Enigma2/{PLUGIN_VERSION}"})
-                    with urllib.request.urlopen(req, timeout=4, context=self._ssl_ctx) as resp, open(tmp, "wb") as out:
+                    with urllib.request.urlopen(req, timeout=6, context=self._ssl_ctx) as resp, open(tmp, "wb") as out:
                         out.write(resp.read())
                     if os.path.exists(tmp) and os.path.getsize(tmp) > 2048:
                         os.replace(tmp, target)
-                        self._known_cached_pages.add(page_number)
+                        self._known_cached_pages.add(key)
                         return target
                     self._cleanup_part(tmp)
                 except Exception:
@@ -2871,7 +3012,7 @@ class OfflineManager:
             return None
         finally:
             with self._page_lock:
-                self._inflight_pages.discard(page_number)
+                self._inflight_pages.discard(key)
 
     def get_local_mp3(self, reciter_id, surah_number):
         return os.path.join(self.audio_dir, f"{reciter_id}_{surah_number:03d}.mp3")
@@ -3071,9 +3212,9 @@ QURAN_MIZOUH_EOF
 cat << 'QURAN_MIZOUH_EOF' > "/usr/lib/enigma2/python/Plugins/Extensions/QuranMizouh/reciters_feed.json"
 {
   "plugin": "QuranMizouh",
-  "version": "3.5.3",
-  "updated_at": "2026-12-02",
-  "reciters_count": 31,
+  "version": "3.5.4",
+  "updated_at": "2026-12-15",
+  "reciters_count": 46,
   "reciters": [
     {
       "id": "afasy-hafs",
@@ -3084,6 +3225,17 @@ cat << 'QURAN_MIZOUH_EOF' > "/usr/lib/enigma2/python/Plugins/Extensions/QuranMiz
       "country": "الكويت",
       "server": "https://server8.mp3quran.net/afs/",
       "quran_com_id": 7,
+      "bitrate": "128 kbps"
+    },
+    {
+      "id": "ali-jaber-hafs",
+      "name_ar": "علي عبد الله جابر",
+      "name_en": "Ali Abdullah Jaber",
+      "name_fr": "Ali Abdullah Jaber",
+      "riwaya": "hafs",
+      "country": "السعودية",
+      "server": "https://server11.mp3quran.net/a_jbr/",
+      "quran_com_id": 0,
       "bitrate": "128 kbps"
     },
     {
@@ -3307,6 +3459,127 @@ cat << 'QURAN_MIZOUH_EOF' > "/usr/lib/enigma2/python/Plugins/Extensions/QuranMiz
       "bitrate": "128 kbps"
     },
     {
+      "id": "jibreel-hafs",
+      "name_ar": "محمد جبريل",
+      "name_en": "Muhammad Jibreel",
+      "name_fr": "Muhammad Jibreel",
+      "riwaya": "hafs",
+      "country": "مصر",
+      "server": "https://cdn.mp3quran.net/audio/muhammad-jibreel/r1/",
+      "quran_com_id": 0,
+      "bitrate": "128 kbps"
+    },
+    {
+      "id": "mustafa-ismail-hafs",
+      "name_ar": "مصطفى إسماعيل",
+      "name_en": "Mustafa Ismail",
+      "name_fr": "Mustafa Ismail",
+      "riwaya": "hafs",
+      "country": "مصر",
+      "server": "https://cdn.mp3quran.net/audio/mustafa-ismail/r1/",
+      "quran_com_id": 0,
+      "bitrate": "128 kbps"
+    },
+    {
+      "id": "tablawi-hafs",
+      "name_ar": "محمد الطبلاوي",
+      "name_en": "Muhammad Al-Tablawi",
+      "name_fr": "Muhammad Al-Tablawi",
+      "riwaya": "hafs",
+      "country": "مصر",
+      "server": "https://cdn.mp3quran.net/audio/muhammad-tablawi/r1/",
+      "quran_com_id": 0,
+      "bitrate": "128 kbps"
+    },
+    {
+      "id": "banna-hafs",
+      "name_ar": "محمود علي البنا",
+      "name_en": "Mahmoud Ali Al-Banna",
+      "name_fr": "Mahmoud Ali Al-Banna",
+      "riwaya": "hafs",
+      "country": "مصر",
+      "server": "https://cdn.mp3quran.net/audio/mahmoud-banna/r1/",
+      "quran_com_id": 0,
+      "bitrate": "128 kbps"
+    },
+    {
+      "id": "qasim-hafs",
+      "name_ar": "عبد المحسن القاسم",
+      "name_en": "Abdul Mohsen Al-Qasim",
+      "name_fr": "Abdul Mohsen Al-Qasim",
+      "riwaya": "hafs",
+      "country": "السعودية",
+      "server": "https://cdn.mp3quran.net/audio/abdulmohsen-qasim/r1/",
+      "quran_com_id": 0,
+      "bitrate": "128 kbps"
+    },
+    {
+      "id": "juhani-hafs",
+      "name_ar": "عبد الله عواد الجهني",
+      "name_en": "Abdullah Awwad Al-Juhani",
+      "name_fr": "Abdullah Awwad Al-Juhani",
+      "riwaya": "hafs",
+      "country": "السعودية",
+      "server": "https://cdn.mp3quran.net/audio/abdullah-juhani/r1/",
+      "quran_com_id": 0,
+      "bitrate": "128 kbps"
+    },
+    {
+      "id": "basfar-hafs",
+      "name_ar": "عبد الله بصفر",
+      "name_en": "Abdullah Basfar",
+      "name_fr": "Abdullah Basfar",
+      "riwaya": "hafs",
+      "country": "السعودية",
+      "server": "https://cdn.mp3quran.net/audio/abdullah-basfar/r1/",
+      "quran_com_id": 0,
+      "bitrate": "128 kbps"
+    },
+    {
+      "id": "tunaiji-hafs",
+      "name_ar": "خليفة الطنيجي",
+      "name_en": "Khalifa Al-Tunaiji",
+      "name_fr": "Khalifa Al-Tunaiji",
+      "riwaya": "hafs",
+      "country": "الإمارات",
+      "server": "https://cdn.mp3quran.net/audio/khalifa-tunaiji/r1/",
+      "quran_com_id": 0,
+      "bitrate": "128 kbps"
+    },
+    {
+      "id": "yamani-hafs",
+      "name_ar": "وديع اليمني",
+      "name_en": "Wadih Al-Yamani",
+      "name_fr": "Wadih Al-Yamani",
+      "riwaya": "hafs",
+      "country": "اليمن",
+      "server": "https://cdn.mp3quran.net/audio/wadee-yamani/r1/",
+      "quran_com_id": 0,
+      "bitrate": "128 kbps"
+    },
+    {
+      "id": "nafees-hafs",
+      "name_ar": "أحمد النفيس",
+      "name_en": "Ahmed Al-Nafees",
+      "name_fr": "Ahmed Al-Nafees",
+      "riwaya": "hafs",
+      "country": "الكويت",
+      "server": "https://cdn.mp3quran.net/audio/ahmad-nufais/r1/",
+      "quran_com_id": 0,
+      "bitrate": "128 kbps"
+    },
+    {
+      "id": "mousa-hafs",
+      "name_ar": "عبد الله الموسى",
+      "name_en": "Abdullah Al-Mousa",
+      "name_fr": "Abdullah Al-Mousa",
+      "riwaya": "hafs",
+      "country": "السعودية",
+      "server": "https://cdn.mp3quran.net/audio/abdullah-mousa/r1/",
+      "quran_com_id": 0,
+      "bitrate": "128 kbps"
+    },
+    {
       "id": "qazabri-warsh",
       "name_ar": "عمر القزابري",
       "name_en": "Omar Al-Qazabri",
@@ -3415,6 +3688,39 @@ cat << 'QURAN_MIZOUH_EOF' > "/usr/lib/enigma2/python/Plugins/Extensions/QuranMiz
       "server": "https://server16.mp3quran.net/souilass/Rewayat-Warsh-A-n-Nafi/",
       "quran_com_id": 0,
       "bitrate": "128 kbps"
+    },
+    {
+      "id": "benkirane-warsh",
+      "name_ar": "عبد المجيب بنكيران (ورش)",
+      "name_en": "Abdelmoujib Benkirane (Warsh)",
+      "name_fr": "Abdelmoujib Benkirane (Warsh)",
+      "riwaya": "warsh",
+      "country": "المغرب",
+      "server": "https://cdn.mp3quran.net/audio/abdelmoujib-benkirane/r1/",
+      "quran_com_id": 0,
+      "bitrate": "128 kbps"
+    },
+    {
+      "id": "gharbi-warsh",
+      "name_ar": "مصطفى غربي (ورش)",
+      "name_en": "Mustapha Gharbi (Warsh)",
+      "name_fr": "Mustapha Gharbi (Warsh)",
+      "riwaya": "warsh",
+      "country": "المغرب",
+      "server": "https://cdn.mp3quran.net/audio/mustapha-gharbi/r1/",
+      "quran_com_id": 0,
+      "bitrate": "128 kbps"
+    },
+    {
+      "id": "saayed-warsh",
+      "name_ar": "محمد سايد (ورش)",
+      "name_en": "Muhammad Saayed (Warsh)",
+      "name_fr": "Muhammad Saayed (Warsh)",
+      "riwaya": "warsh",
+      "country": "المغرب",
+      "server": "https://cdn.mp3quran.net/audio/muhammad-saayed/r1/",
+      "quran_com_id": 0,
+      "bitrate": "128 kbps"
     }
   ]
 }
@@ -3428,7 +3734,7 @@ cat << 'QURAN_MIZOUH_EOF' > "/usr/lib/enigma2/python/Plugins/Extensions/QuranMiz
     "key_red": "إيقاف كلي",
     "key_green": "تشغيل / إيقاف مؤقت",
     "key_yellow": "إظهار / إخفاء المصحف",
-    "key_blue": "تبديل حفص / ورش"
+    "key_blue": "تبديل حفص / ورش / مصحف التجويد"
   },
   "en": {
     "reciters": "Reciters",
@@ -3436,7 +3742,7 @@ cat << 'QURAN_MIZOUH_EOF' > "/usr/lib/enigma2/python/Plugins/Extensions/QuranMiz
     "key_red": "Stop",
     "key_green": "Play / Pause",
     "key_yellow": "Show / Hide Mushaf",
-    "key_blue": "Switch Hafs / Warsh"
+    "key_blue": "Switch Hafs / Warsh / Tajweed"
   },
   "fr": {
     "reciters": "Récitateurs",
@@ -3444,7 +3750,7 @@ cat << 'QURAN_MIZOUH_EOF' > "/usr/lib/enigma2/python/Plugins/Extensions/QuranMiz
     "key_red": "Arrêter",
     "key_green": "Lecture / Pause",
     "key_yellow": "Afficher / Masquer Mushaf",
-    "key_blue": "Changer Hafs / Warsh"
+    "key_blue": "Changer Hafs / Warsh / Tajwid"
   }
 }
 QURAN_MIZOUH_EOF
@@ -4243,7 +4549,7 @@ rm -f /tmp/quran_mizouh_icon.b64
 find "$PLUGIN_DIR" -type d -exec chmod 755 {} \;
 find "$PLUGIN_DIR" -type f -exec chmod 644 {} \;
 
-echo ">>> تم تثبيت قارئ القرآن - mizouh المتميز v3.5.3 بنجاح!"
+echo ">>> تم تثبيت قارئ القرآن - mizouh المتميز v3.5.4 بنجاح!"
 echo ">>> جارٍ إعادة تشغيل واجهة Enigma2 بأمان..."
 sleep 2
 if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet enigma2 2>/dev/null; then

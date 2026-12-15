@@ -1,8 +1,8 @@
 {
   "plugin": "QuranMizouh",
-  "version": "3.5.3",
-  "updated_at": "2026-12-02",
-  "reciters_count": 31,
+  "version": "3.5.4",
+  "updated_at": "2026-12-15",
+  "reciters_count": 46,
   "reciters": [
     {
       "id": "afasy-hafs",
@@ -13,6 +13,17 @@
       "country": "الكويت",
       "server": "https://server8.mp3quran.net/afs/",
       "quran_com_id": 7,
+      "bitrate": "128 kbps"
+    },
+    {
+      "id": "ali-jaber-hafs",
+      "name_ar": "علي عبد الله جابر",
+      "name_en": "Ali Abdullah Jaber",
+      "name_fr": "Ali Abdullah Jaber",
+      "riwaya": "hafs",
+      "country": "السعودية",
+      "server": "https://server11.mp3quran.net/a_jbr/",
+      "quran_com_id": 0,
       "bitrate": "128 kbps"
     },
     {
@@ -236,6 +247,127 @@
       "bitrate": "128 kbps"
     },
     {
+      "id": "jibreel-hafs",
+      "name_ar": "محمد جبريل",
+      "name_en": "Muhammad Jibreel",
+      "name_fr": "Muhammad Jibreel",
+      "riwaya": "hafs",
+      "country": "مصر",
+      "server": "https://cdn.mp3quran.net/audio/muhammad-jibreel/r1/",
+      "quran_com_id": 0,
+      "bitrate": "128 kbps"
+    },
+    {
+      "id": "mustafa-ismail-hafs",
+      "name_ar": "مصطفى إسماعيل",
+      "name_en": "Mustafa Ismail",
+      "name_fr": "Mustafa Ismail",
+      "riwaya": "hafs",
+      "country": "مصر",
+      "server": "https://cdn.mp3quran.net/audio/mustafa-ismail/r1/",
+      "quran_com_id": 0,
+      "bitrate": "128 kbps"
+    },
+    {
+      "id": "tablawi-hafs",
+      "name_ar": "محمد الطبلاوي",
+      "name_en": "Muhammad Al-Tablawi",
+      "name_fr": "Muhammad Al-Tablawi",
+      "riwaya": "hafs",
+      "country": "مصر",
+      "server": "https://cdn.mp3quran.net/audio/muhammad-tablawi/r1/",
+      "quran_com_id": 0,
+      "bitrate": "128 kbps"
+    },
+    {
+      "id": "banna-hafs",
+      "name_ar": "محمود علي البنا",
+      "name_en": "Mahmoud Ali Al-Banna",
+      "name_fr": "Mahmoud Ali Al-Banna",
+      "riwaya": "hafs",
+      "country": "مصر",
+      "server": "https://cdn.mp3quran.net/audio/mahmoud-banna/r1/",
+      "quran_com_id": 0,
+      "bitrate": "128 kbps"
+    },
+    {
+      "id": "qasim-hafs",
+      "name_ar": "عبد المحسن القاسم",
+      "name_en": "Abdul Mohsen Al-Qasim",
+      "name_fr": "Abdul Mohsen Al-Qasim",
+      "riwaya": "hafs",
+      "country": "السعودية",
+      "server": "https://cdn.mp3quran.net/audio/abdulmohsen-qasim/r1/",
+      "quran_com_id": 0,
+      "bitrate": "128 kbps"
+    },
+    {
+      "id": "juhani-hafs",
+      "name_ar": "عبد الله عواد الجهني",
+      "name_en": "Abdullah Awwad Al-Juhani",
+      "name_fr": "Abdullah Awwad Al-Juhani",
+      "riwaya": "hafs",
+      "country": "السعودية",
+      "server": "https://cdn.mp3quran.net/audio/abdullah-juhani/r1/",
+      "quran_com_id": 0,
+      "bitrate": "128 kbps"
+    },
+    {
+      "id": "basfar-hafs",
+      "name_ar": "عبد الله بصفر",
+      "name_en": "Abdullah Basfar",
+      "name_fr": "Abdullah Basfar",
+      "riwaya": "hafs",
+      "country": "السعودية",
+      "server": "https://cdn.mp3quran.net/audio/abdullah-basfar/r1/",
+      "quran_com_id": 0,
+      "bitrate": "128 kbps"
+    },
+    {
+      "id": "tunaiji-hafs",
+      "name_ar": "خليفة الطنيجي",
+      "name_en": "Khalifa Al-Tunaiji",
+      "name_fr": "Khalifa Al-Tunaiji",
+      "riwaya": "hafs",
+      "country": "الإمارات",
+      "server": "https://cdn.mp3quran.net/audio/khalifa-tunaiji/r1/",
+      "quran_com_id": 0,
+      "bitrate": "128 kbps"
+    },
+    {
+      "id": "yamani-hafs",
+      "name_ar": "وديع اليمني",
+      "name_en": "Wadih Al-Yamani",
+      "name_fr": "Wadih Al-Yamani",
+      "riwaya": "hafs",
+      "country": "اليمن",
+      "server": "https://cdn.mp3quran.net/audio/wadee-yamani/r1/",
+      "quran_com_id": 0,
+      "bitrate": "128 kbps"
+    },
+    {
+      "id": "nafees-hafs",
+      "name_ar": "أحمد النفيس",
+      "name_en": "Ahmed Al-Nafees",
+      "name_fr": "Ahmed Al-Nafees",
+      "riwaya": "hafs",
+      "country": "الكويت",
+      "server": "https://cdn.mp3quran.net/audio/ahmad-nufais/r1/",
+      "quran_com_id": 0,
+      "bitrate": "128 kbps"
+    },
+    {
+      "id": "mousa-hafs",
+      "name_ar": "عبد الله الموسى",
+      "name_en": "Abdullah Al-Mousa",
+      "name_fr": "Abdullah Al-Mousa",
+      "riwaya": "hafs",
+      "country": "السعودية",
+      "server": "https://cdn.mp3quran.net/audio/abdullah-mousa/r1/",
+      "quran_com_id": 0,
+      "bitrate": "128 kbps"
+    },
+    {
       "id": "qazabri-warsh",
       "name_ar": "عمر القزابري",
       "name_en": "Omar Al-Qazabri",
@@ -342,6 +474,39 @@
       "riwaya": "warsh",
       "country": "المغرب",
       "server": "https://server16.mp3quran.net/souilass/Rewayat-Warsh-A-n-Nafi/",
+      "quran_com_id": 0,
+      "bitrate": "128 kbps"
+    },
+    {
+      "id": "benkirane-warsh",
+      "name_ar": "عبد المجيب بنكيران (ورش)",
+      "name_en": "Abdelmoujib Benkirane (Warsh)",
+      "name_fr": "Abdelmoujib Benkirane (Warsh)",
+      "riwaya": "warsh",
+      "country": "المغرب",
+      "server": "https://cdn.mp3quran.net/audio/abdelmoujib-benkirane/r1/",
+      "quran_com_id": 0,
+      "bitrate": "128 kbps"
+    },
+    {
+      "id": "gharbi-warsh",
+      "name_ar": "مصطفى غربي (ورش)",
+      "name_en": "Mustapha Gharbi (Warsh)",
+      "name_fr": "Mustapha Gharbi (Warsh)",
+      "riwaya": "warsh",
+      "country": "المغرب",
+      "server": "https://cdn.mp3quran.net/audio/mustapha-gharbi/r1/",
+      "quran_com_id": 0,
+      "bitrate": "128 kbps"
+    },
+    {
+      "id": "saayed-warsh",
+      "name_ar": "محمد سايد (ورش)",
+      "name_en": "Muhammad Saayed (Warsh)",
+      "name_fr": "Muhammad Saayed (Warsh)",
+      "riwaya": "warsh",
+      "country": "المغرب",
+      "server": "https://cdn.mp3quran.net/audio/muhammad-saayed/r1/",
       "quran_com_id": 0,
       "bitrate": "128 kbps"
     }

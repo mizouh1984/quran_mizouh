@@ -1,13 +1,13 @@
 {
   "plugin": "QuranMizouh",
   "name": "قارئ القرآن - mizouh المتميز",
-  "version": "3.5.3",
-  "release_date": "2026-12-02",
+  "version": "3.5.4",
+  "release_date": "2026-12-15",
   "force_auto_update": false,
-  "changelog_ar": "الإصدار 3.5.3 (الحل الجذري لانقطاع السور القصيرة): تشغيل السور القصيرة والمتوسطة (الفاتحة والسور 50-114) من ذاكرة الجهاز المؤقتة (RAM /tmp) كملف محلي مكتمل لمنع خطأ GStreamer في البث القصير نهائياً، مع التحميل المسبق التلقائي للسورة التالية في الخلفية، وفاصل 150ms لتفريغ كارت الصوت، وحارس استعادة تلقائية عند انقطاع البث في السور الطويلة، وخيار محرك Exteplayer3 (5002) في MENU.",
-  "changelog_en": "v3.5.3 (Radical Fix for Short-Surah Cut-Offs): Buffers short & medium Surahs (Al-Fatihah + Surahs 50-114) into RAM (/tmp) before local playback to eliminate GStreamer souphttpsrc small-MP3 cut-offs completely, pre-buffers next Surah in background, adds 150ms DVB audio flush gap, mid-Surah auto-recovery watchdog, and optional Exteplayer3 (5002) player in MENU.",
+  "changelog_ar": "الإصدار 3.5.4: إضافة مصحف التجويد البصري الملون (جميع الحركات وأحكام التجويد ملونة) في دورة الزر الأزرق (حفص ↔ ورش ↔ مصحف التجويد)، وإضافة 15 قارئاً جديداً يتقدمهم الشيخ علي عبد الله جابر ومحمد جبريل ومصطفى إسماعيل والطبلاوي والبنا والقاسم والجهني وقراء ورش، مع تحديث روابط صور المصحف السريعة (CDN) ومنع انقطاع السور القصيرة.",
+  "changelog_en": "v3.5.4: Added Visual Color-Coded Tajweed Mushaf (full colored Tajweed & harakat) to the Blue button cycle (Hafs ↔ Warsh ↔ Tajweed Mushaf), added 15 newly verified reciters led by Ali Abdullah Jaber, Muhammad Jibreel, Mustafa Ismail, Tablawi, Banna & Warsh reciters, and upgraded to fast CDN Mushaf page mirrors with short-Surah RAM buffering.",
   "package_url": "https://raw.githubusercontent.com/mizouh1984/quran_mizouh/main/enigma2-plugin-extensions-quranmizouh.tar.gz",
-  "ipk_url": "https://raw.githubusercontent.com/mizouh1984/quran_mizouh/main/enigma2-plugin-extensions-quranmizouh_3.5.3_all.ipk",
+  "ipk_url": "https://raw.githubusercontent.com/mizouh1984/quran_mizouh/main/enigma2-plugin-extensions-quranmizouh_3.5.4_all.ipk",
   "installer_url": "https://raw.githubusercontent.com/mizouh1984/quran_mizouh/main/install_quran_mizouh_allinone.sh",
   "reciters_feed_url": "https://raw.githubusercontent.com/mizouh1984/quran_mizouh/main/reciters_feed.json"
 }
