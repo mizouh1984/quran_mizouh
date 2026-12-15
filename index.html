@@ -1,534 +1,391 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>قارئ القرآن - mizouh | الإصدار v3.5.3 لأجهزة Enigma2</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <style>
-    :root {
-      --bg-main: #090d16;
-      --bg-card: #111827;
-      --bg-card-hover: #172033;
-      --border-color: #1f2937;
-      --border-gold: rgba(201, 162, 77, 0.35);
-      --gold: #c9a24d;
-      --gold-light: #e5c478;
-      --text-primary: #f3f4f6;
-      --text-secondary: #9ca3af;
-      --accent-green: #10b981;
-      --accent-blue: #3b82f6;
-    }
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quran Reader mizouh | إضافة القرآن الكريم لأجهزة Enigma2</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #0b1120;
+            --bg-card: #131c31;
+            --bg-card-hover: #192540;
+            --primary: #10b981;
+            --primary-glow: rgba(16, 185, 129, 0.25);
+            --accent-gold: #f59e0b;
+            --accent-blue: #3b82f6;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --border-color: rgba(255, 255, 255, 0.08);
+        }
 
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
 
-    body {
-      background: radial-gradient(circle at top center, #131c31 0%, var(--bg-main) 65%);
-      color: var(--text-primary);
-      font-family: 'Cairo', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      line-height: 1.65;
-      padding: 35px 18px 50px;
-      min-height: 100vh;
-    }
+        body {
+            font-family: 'Cairo', sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            line-height: 1.7;
+            overflow-x: hidden;
+        }
 
-    .container {
-      max-width: 960px;
-      margin: 0 auto;
-    }
+        .container {
+            max-width: 1120px;
+            margin: 0 auto;
+            padding: 0 20px;
+        }
 
-    /* Hero Section */
-    .hero {
-      text-align: center;
-      padding: 25px 15px 35px;
-      position: relative;
-    }
+        /* Hero Section */
+        header {
+            background: radial-gradient(circle at top center, rgba(16, 185, 129, 0.16), transparent 65%);
+            padding: 70px 0 50px;
+            text-align: center;
+            border-bottom: 1px solid var(--border-color);
+        }
 
-    .version-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      background: rgba(201, 162, 77, 0.12);
-      border: 1px solid var(--border-gold);
-      color: var(--gold-light);
-      padding: 6px 16px;
-      border-radius: 50px;
-      font-size: 0.9rem;
-      font-weight: 700;
-      margin-bottom: 18px;
-    }
+        .badge-new {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(16, 185, 129, 0.14);
+            border: 1px solid rgba(16, 185, 129, 0.4);
+            color: var(--primary);
+            padding: 6px 18px;
+            border-radius: 50px;
+            font-size: 0.9rem;
+            font-weight: 700;
+            margin-bottom: 20px;
+        }
 
-    h1 {
-      font-size: 2.5rem;
-      font-weight: 800;
-      background: linear-gradient(135deg, #ffffff 30%, var(--gold-light) 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      margin-bottom: 14px;
-      line-height: 1.3;
-    }
+        h1 {
+            font-size: 2.7rem;
+            font-weight: 800;
+            margin-bottom: 14px;
+            background: linear-gradient(135deg, #ffffff 30%, #34d399 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
 
-    .subtitle {
-      font-size: 1.12rem;
-      color: var(--text-secondary);
-      max-width: 720px;
-      margin: 0 auto 28px;
-    }
+        .subtitle {
+            color: var(--text-muted);
+            font-size: 1.15rem;
+            max-width: 720px;
+            margin: 0 auto 30px;
+        }
 
-    .badges {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 10px;
-      margin-bottom: 15px;
-    }
+        /* Stats Bar */
+        .stats-bar {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 16px;
+            margin-bottom: 35px;
+        }
 
-    .badges img {
-      height: 28px;
-      border-radius: 4px;
-    }
+        .stat-pill {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            padding: 10px 22px;
+            border-radius: 14px;
+            font-size: 0.95rem;
+            font-weight: 600;
+        }
 
-    /* Cards & Sections */
-    .card {
-      background-color: var(--bg-card);
-      border: 1px solid var(--border-color);
-      border-radius: 16px;
-      padding: 26px 24px;
-      margin-bottom: 26px;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
-    }
+        .stat-pill span {
+            color: var(--accent-gold);
+            font-weight: 800;
+        }
 
-    .card-gold {
-      border-color: var(--border-gold);
-      background: linear-gradient(180deg, rgba(201, 162, 77, 0.06) 0%, var(--bg-card) 100%);
-    }
+        /* Download Buttons */
+        .cta-group {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
 
-    .section-title {
-      font-size: 1.3rem;
-      font-weight: 700;
-      color: var(--text-primary);
-      margin-bottom: 18px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      text-align: center;
-    }
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            padding: 14px 28px;
+            border-radius: 12px;
+            font-size: 1.05rem;
+            font-weight: 700;
+            text-decoration: none;
+            transition: all 0.25s ease;
+            cursor: pointer;
+            border: none;
+        }
 
-    /* Install Box */
-    .code-box {
-      background-color: #060910;
-      border: 1px solid #263042;
-      border-radius: 10px;
-      padding: 16px;
-      direction: ltr;
-      text-align: left;
-      overflow-x: auto;
-      margin-bottom: 14px;
-    }
+        .btn-primary {
+            background: var(--primary);
+            color: #052e16;
+            box-shadow: 0 8px 25px var(--primary-glow);
+        }
 
-    code {
-      color: #34d399;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 0.92rem;
-      white-space: nowrap;
-    }
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            background: #34d399;
+        }
 
-    .actions-row {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 12px;
-      margin-top: 12px;
-    }
+        .btn-secondary {
+            background: var(--bg-card);
+            color: var(--text-main);
+            border: 1px solid var(--border-color);
+        }
 
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      border: none;
-      border-radius: 10px;
-      padding: 11px 22px;
-      font-family: 'Cairo', sans-serif;
-      font-size: 0.98rem;
-      font-weight: 700;
-      cursor: pointer;
-      text-decoration: none;
-      transition: transform 0.18s ease, box-shadow 0.18s ease, background-color 0.2s;
-    }
+        .btn-secondary:hover {
+            background: var(--bg-card-hover);
+            border-color: var(--primary);
+        }
 
-    .btn:hover {
-      transform: translateY(-2px);
-    }
+        /* Blue Button Showcase */
+        .blue-button-box {
+            background: linear-gradient(135deg, rgba(59, 130, 246, 0.15), rgba(16, 185, 129, 0.1));
+            border: 1px solid rgba(59, 130, 246, 0.35);
+            border-radius: 18px;
+            padding: 28px;
+            margin: 45px auto;
+            text-align: center;
+        }
 
-    .btn-primary {
-      background: linear-gradient(135deg, #16a34a, #15803d);
-      color: #fff;
-      box-shadow: 0 4px 15px rgba(22, 163, 74, 0.35);
-    }
+        .blue-button-box h2 {
+            font-size: 1.45rem;
+            margin-bottom: 12px;
+            color: #60a5fa;
+        }
 
-    .btn-gold {
-      background: linear-gradient(135deg, var(--gold), #a67c2e);
-      color: #090d16;
-      box-shadow: 0 4px 15px rgba(201, 162, 77, 0.3);
-    }
+        .cycle-flow {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 16px;
+        }
 
-    .btn-dark {
-      background-color: #1f2937;
-      color: #e5e7eb;
-      border: 1px solid #374151;
-    }
+        .mode-chip {
+            background: var(--bg-dark);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            padding: 10px 20px;
+            border-radius: 10px;
+            font-weight: 700;
+            font-size: 1rem;
+        }
 
-    /* Features Grid */
-    .features-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
-      gap: 16px;
-      text-align: right;
-    }
+        .mode-chip.tajweed {
+            border-color: var(--accent-gold);
+            color: var(--accent-gold);
+        }
 
-    .feature-item {
-      background-color: #0b101b;
-      border: 1px solid #1e293b;
-      border-radius: 12px;
-      padding: 18px;
-      transition: border-color 0.2s, transform 0.2s;
-    }
+        /* Features Grid */
+        .section-title {
+            text-align: center;
+            font-size: 1.9rem;
+            font-weight: 800;
+            margin: 50px 0 30px;
+        }
 
-    .feature-item:hover {
-      border-color: var(--border-gold);
-      transform: translateY(-3px);
-    }
+        .features-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+        }
 
-    .feature-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 8px;
-    }
+        .feature-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 24px;
+            transition: transform 0.25s ease, border-color 0.25s ease;
+        }
 
-    .feature-title {
-      font-size: 1.05rem;
-      font-weight: 700;
-      color: var(--gold-light);
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
+        .feature-card:hover {
+            transform: translateY(-4px);
+            border-color: rgba(16, 185, 129, 0.4);
+        }
 
-    .key-badge {
-      background: rgba(59, 130, 246, 0.18);
-      color: #93c5fd;
-      border: 1px solid rgba(59, 130, 246, 0.4);
-      padding: 2px 9px;
-      border-radius: 6px;
-      font-size: 0.78rem;
-      font-weight: 700;
-      white-space: nowrap;
-    }
+        .feature-icon {
+            font-size: 2rem;
+            margin-bottom: 12px;
+            display: block;
+        }
 
-    .feature-desc {
-      font-size: 0.92rem;
-      color: var(--text-secondary);
-    }
+        .feature-card h3 {
+            font-size: 1.2rem;
+            margin-bottom: 8px;
+            color: #ffffff;
+        }
 
-    /* Remote Shortcuts Table */
-    .remote-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-      gap: 12px;
-    }
+        .feature-card p {
+            color: var(--text-muted);
+            font-size: 0.95rem;
+        }
 
-    .remote-key {
-      background: #0b101b;
-      border: 1px solid #1e293b;
-      border-radius: 10px;
-      padding: 12px 14px;
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
+        /* New Reciters Tag Cloud */
+        .reciters-section {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 18px;
+            padding: 30px;
+            margin: 50px 0;
+        }
 
-    .key-cap {
-      background: linear-gradient(180deg, #374151, #1f2937);
-      border: 1px solid #4b5563;
-      color: #fff;
-      font-weight: 800;
-      padding: 5px 11px;
-      border-radius: 8px;
-      font-size: 0.88rem;
-      min-width: 58px;
-      text-align: center;
-      box-shadow: 0 2px 0 #111827;
-    }
+        .reciters-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 18px;
+        }
 
-    .key-label {
-      font-size: 0.92rem;
-      color: var(--text-primary);
-      font-weight: 600;
-    }
+        .reciter-tag {
+            background: rgba(16, 185, 129, 0.1);
+            border: 1px solid rgba(16, 185, 129, 0.25);
+            color: #a7f3d0;
+            padding: 6px 14px;
+            border-radius: 8px;
+            font-size: 0.92rem;
+            font-weight: 600;
+        }
 
-    /* Stats / Highlights Bar */
-    .highlights {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 12px;
-      margin-bottom: 26px;
-    }
+        /* Installation Terminal */
+        .install-box {
+            background: #060913;
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 25px;
+            margin: 40px 0;
+        }
 
-    .stat-box {
-      background: var(--bg-card);
-      border: 1px solid var(--border-color);
-      border-radius: 12px;
-      padding: 15px 10px;
-      text-align: center;
-    }
+        .code-wrapper {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            background: #0f172a;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 14px 18px;
+            border-radius: 10px;
+            margin-top: 14px;
+            direction: ltr;
+        }
 
-    .stat-num {
-      font-size: 1.35rem;
-      font-weight: 800;
-      color: var(--gold-light);
-    }
+        code {
+            color: #38bdf8;
+            font-family: monospace;
+            font-size: 0.95rem;
+            overflow-x: auto;
+            white-space: nowrap;
+        }
 
-    .stat-text {
-      font-size: 0.85rem;
-      color: var(--text-secondary);
-    }
+        .copy-btn {
+            background: var(--primary);
+            color: #052e16;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-family: 'Cairo', sans-serif;
+            font-weight: 700;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
 
-    @media (max-width: 650px) {
-      h1 { font-size: 1.9rem; }
-      .highlights { grid-template-columns: repeat(2, 1fr); }
-    }
+        /* Remote Table */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: var(--bg-card);
+            border-radius: 16px;
+            overflow: hidden;
+            margin: 30px 0 50px;
+        }
 
-    footer {
-      margin-top: 35px;
-      text-align: center;
-      font-size: 0.92rem;
-      color: var(--text-secondary);
-      border-top: 1px solid var(--border-color);
-      padding-top: 20px;
-    }
+        th, td {
+            padding: 15px 20px;
+            text-align: right;
+            border-bottom: 1px solid var(--border-color);
+        }
 
-    footer a {
-      color: var(--gold-light);
-      text-decoration: none;
-      font-weight: 600;
-    }
-  </style>
+        th {
+            background: rgba(16, 185, 129, 0.12);
+            color: var(--primary);
+            font-weight: 700;
+        }
+
+        footer {
+            text-align: center;
+            padding: 35px 20px;
+            border-top: 1px solid var(--border-color);
+            color: var(--text-muted);
+            font-size: 0.95rem;
+        }
+
+        footer a {
+            color: var(--primary);
+            text-decoration: none;
+            font-weight: 700;
+        }
+
+        @media (max-width: 640px) {
+            h1 { font-size: 2rem; }
+            .code-wrapper { flex-direction: column; align-items: stretch; }
+        }
+    </style>
 </head>
 <body>
 
-  <div class="container">
-    <!-- Hero -->
-    <div class="hero">
-      <div class="version-pill">✨ الإصدار الجديد v3.5.3 متاح الآن</div>
-      <h1>📖 قارئ القرآن الكريم — mizouh</h1>
-      <p class="subtitle">
-        موسوعة قرآنية متكاملة وتجربة تلاوة فائقة السرعة لأجهزة <strong>Enigma2</strong>؛ تجمع بين المصحف المرسوم، المساعد القرآني الذكي، مقارنة التفاسير، وأدوات الحفظ والتجويد للعائلة.
-      </p>
+    <header>
+        <div class="container">
+            <div class="badge-new" id="version-badge">✨ تحديث جديد: مصحف التجويد الملون + 46 قارئاً</div>
+            <h1>Quran Reader mizouh</h1>
+            <p class="subtitle">
+                تجربة قرآنية متكاملة لأجهزة Enigma2 تجمع بين التلاوة الصوتية النقية والعرض البصري فائق السرعة بروايتي حفص وورش ومصحف التجويد الملون.
+            </p>
 
-      <div class="badges">
-        <img src="https://img.shields.io/github/v/release/mizouh1984/quran_mizouh?style=for-the-badge&label=VERSION&color=c9a24d" alt="Latest Version">
-        <img src="https://img.shields.io/github/downloads/mizouh1984/quran_mizouh/total?style=for-the-badge&logo=github&label=TOTAL%20DOWNLOADS&color=16a34a" alt="Total Downloads">
-        <img src="https://img.shields.io/github/downloads/mizouh1984/quran_mizouh/latest/total?style=for-the-badge&label=LATEST%20DOWNLOADS&color=2563eb" alt="Latest Downloads">
-        <img src="https://img.shields.io/badge/PYTHON-2.7%20%26%203.X-0f172a?style=for-the-badge&logo=python&logoColor=white" alt="Python 2 & 3">
-      </div>
-    </div>
+            <div class="stats-bar">
+                <div class="stat-pill">🎙️ <span>46</span> قارئاً (حفص وورش)</div>
+                <div class="stat-pill">🎨 <span>3</span> أوضاع للمصحف الشريف</div>
+                <div class="stat-pill">⚡ <span>CDN</span> روابط صفحات فائقة السرعة</div>
+                <div class="stat-pill">🐍 متوافق مع <span>Python 2 & 3</span></div>
+            </div>
 
-    <!-- Quick Highlights -->
-    <div class="highlights">
-      <div class="stat-box">
-        <div class="stat-num">&lt; 2ms</div>
-        <div class="stat-text">سرعة تقليب صفحات المصحف</div>
-      </div>
-      <div class="stat-box">
-        <div class="stat-num">31 قارئ</div>
-        <div class="stat-text">بروايتي حفص وورش</div>
-      </div>
-      <div class="stat-box">
-        <div class="stat-num">4 سكينات</div>
-        <div class="stat-text">تصميم FullHD احترافي</div>
-      </div>
-      <div class="stat-box">
-        <div class="stat-num">O(log N)</div>
-        <div class="stat-text">مزامنة فورية للآيات</div>
-      </div>
-    </div>
-
-    <!-- Installation & Direct Downloads -->
-    <div class="card card-gold">
-      <div class="section-title">🚀 التثبيت السريع بسطر واحد عبر Telnet / PuTTY</div>
-      <div class="code-box">
-        <code id="install-cmd">wget -q --no-check-certificate "https://raw.githubusercontent.com/mizouh1984/quran_mizouh/main/install_quran_mizouh_allinone.sh" -O - | /bin/sh</code>
-      </div>
-      <div class="actions-row">
-        <button class="btn btn-primary" onclick="copyCommand()">📋 نسخ أمر التثبيت</button>
-        <a id="btn-ipk" class="btn btn-gold" href="https://github.com/mizouh1984/quran_mizouh/releases/latest">📦 تحميل حزمة .IPK</a>
-        <a id="btn-tar" class="btn btn-dark" href="https://github.com/mizouh1984/quran_mizouh/releases/latest">🗜️ تحميل .TAR.GZ</a>
-      </div>
-    </div>
-
-    <!-- New Features v3.5.0 & v3.4.0 -->
-    <div class="card">
-      <div class="section-title">🌟 أبرز خصائص ومميزات الإصدار v3.5.0</div>
-      <div class="features-grid">
-        <div class="feature-item">
-          <div class="feature-header">
-            <span class="feature-title">🧠 المساعد القرآني الذكي</span>
-            <span class="key-badge">AI Search</span>
-          </div>
-          <p class="feature-desc">ابحث عن الآيات بالمعنى والموضوع (مثل: الصبر عند الابتلاء) مع عرض <strong>أسباب النزول</strong> والفوائد التدبرية مباشرة.</p>
+            <div class="cta-group">
+                <a href="https://github.com/mizouh1984/quran_mizouh/releases/latest" id="download-ipk" class="btn btn-primary">
+                    ⬇️ تحميل أحدث حزمة IPK
+                </a>
+                <a href="https://github.com/mizouh1984/quran_mizouh" target="_blank" class="btn btn-secondary">
+                    💻 المستودع على GitHub
+                </a>
+            </div>
         </div>
+    </header>
 
-        <div class="feature-item">
-          <div class="feature-header">
-            <span class="feature-title">📚 مقارنة التفاسير المتزامنة</span>
-            <span class="key-badge">زر 1</span>
-          </div>
-          <p class="feature-desc">شاشة مقسمة تعرض <strong>التفسير الميسر</strong> مقابل <strong>ابن كثير أو السعدي</strong> جنباً إلى جنب مع تمرير متزامن.</p>
-        </div>
+    <main class="container">
 
-        <div class="feature-item">
-          <div class="feature-header">
-            <span class="feature-title">🎙️ اختبار الحفظ للعائلة</span>
-            <span class="key-badge">زر 2</span>
-          </div>
-          <p class="feature-desc">مُصحّح تلاوة تفاعلي يخفي نهاية الآية أو الآية التالية، وبالضغط على <strong>OK</strong> تُكشف الإجابة وتُسمَع بصوت القارئ.</p>
-        </div>
+        <!-- Blue Button Feature -->
+        <section class="blue-button-box">
+            <h2>🔵 دورة التبديل الفوري عبر الزر الأزرق</h2>
+            <p style="color: var(--text-muted);">تنقل بضغطة زر واحدة من جهاز التحكم بين ثلاثة أنماط عرض كاملة (604 صفحات) مع تحديث روابط CDN السريعة:</p>
+            <div class="cycle-flow">
+                <div class="mode-chip">📖 مصحف حفص</div>
+                <span>⬅️</span>
+                <div class="mode-chip">📗 مصحف ورش</div>
+                <span>⬅️</span>
+                <div class="mode-chip tajweed">🎨 مصحف التجويد البصري الملون (جديد)</div>
+            </div>
+        </section>
 
-        <div class="feature-item">
-          <div class="feature-header">
-            <span class="feature-title">🔗 مؤشر المتشابهات اللفظية</span>
-            <span class="key-badge">زر 3</span>
-          </div>
-          <p class="feature-desc">تنبيه ذكي للحفاظ يظهر تلقائياً عند وجود آية متشابهة في سورة أخرى لعرض الفروقات والانتقال السريع.</p>
-        </div>
-
-        <div class="feature-item">
-          <div class="feature-header">
-            <span class="feature-title">🎨 دليل التجويد البصري</span>
-            <span class="key-badge">زر 4</span>
-          </div>
-          <p class="feature-desc">شريط تفاعلي يوضح ألوان أحكام التجويد في الصفحة (المد، الغنة، القلقلة، الإدغام، الإقلاب) مع أمثلة صوتية.</p>
-        </div>
-
-        <div class="feature-item">
-          <div class="feature-header">
-            <span class="feature-title">🪪 بطاقة هوية السورة الفورية</span>
-            <span class="key-badge">تلقائي</span>
-          </div>
-          <p class="feature-desc">معاينة فورية قبل فتح السورة توضح: مكية أم مدنية، ترتيب النزول، عدد الآيات، سبب التسمية، والمحور الرئيسي.</p>
-        </div>
-
-        <div class="feature-item">
-          <div class="feature-header">
-            <span class="feature-title">⚡ تقليب فائق السرعة (&lt; 2ms)</span>
-            <span class="key-badge">v3.4.0</span>
-          </div>
-          <p class="feature-desc">فك تشفير مسبق ومزدوج للصفحات (Double-Buffered ePicLoad) مع استباق ذكي 2.0 ثانية لانتقال ناعم بلا تأخير.</p>
-        </div>
-
-        <div class="feature-item">
-          <div class="feature-header">
-            <span class="feature-title">🔀 تنقل ذكي وقفل التركيز</span>
-            <span class="key-badge">يمين / يسار</span>
-          </div>
-          <p class="feature-desc">تبديل بصري سلس بين قائمة القراء (يمين) والسور (يسار) مع تثبيت التركيز النشط ومزامنة <code>O(log N)</code>.</p>
-        </div>
-      </div>
-    </div>
-
-    <!-- Remote Control Map -->
-    <div class="card">
-      <div class="section-title">🎮 اختصارات أزرار الريموت كنترول</div>
-      <div class="remote-grid">
-        <div class="remote-key">
-          <span class="key-cap">زر 1</span>
-          <span class="key-label">مقارنة التفاسير جنباً إلى جنب</span>
-        </div>
-        <div class="remote-key">
-          <span class="key-cap">زر 2</span>
-          <span class="key-label">اختبار الحفظ ومصحح التلاوة</span>
-        </div>
-        <div class="remote-key">
-          <span class="key-cap">زر 3</span>
-          <span class="key-label">مؤشر المتشابهات اللفظية 🔗</span>
-        </div>
-        <div class="remote-key">
-          <span class="key-cap">زر 4</span>
-          <span class="key-label">دليل التجويد البصري والصوتي</span>
-        </div>
-        <div class="remote-key">
-          <span class="key-cap">يمين ◄</span>
-          <span class="key-label">التركيز على قائمة القراء</span>
-        </div>
-        <div class="remote-key">
-          <span class="key-cap">► يسار</span>
-          <span class="key-label">التركيز على قائمة السور</span>
-        </div>
-      </div>
-    </div>
-
-    <footer>
-      تطوير: <a href="https://github.com/mizouh1984" target="_blank">Mizou1984</a> • متوفر أيضاً للتثبيت والتحديث التلقائي داخل بانل <a href="https://mizouh1984.github.io/E2Store/" target="_blank">E2Store (mizou1984store)</a>
-    </footer>
-  </div>
-
-  <script>
-    function copyCommand() {
-      const cmd = document.getElementById("install-cmd").innerText;
-      navigator.clipboard.writeText(cmd).then(() => {
-        const btn = document.querySelector(".btn-primary");
-        const originalText = btn.innerText;
-        btn.innerText = "✅ تم نسخ الأمر بنجاح!";
-        setTimeout(() => {
-          btn.innerText = originalText;
-        }, 2500);
-      });
-    }
-
-    let ipkUrl = "";
-    let tarUrl = "";
-
-    fetch("https://api.github.com/repos/mizouh1984/quran_mizouh/releases/latest")
-      .then(response => response.json())
-      .then(data => {
-        if (data.assets && data.assets.length > 0) {
-          data.assets.forEach(asset => {
-            const name = asset.name.toLowerCase();
-            if (name.endsWith(".ipk")) {
-              ipkUrl = asset.browser_download_url;
-              document.getElementById("btn-ipk").href = ipkUrl;
-            }
-            if (name.endsWith(".tar.gz") || name.endsWith(".tgz")) {
-              tarUrl = asset.browser_download_url;
-              document.getElementById("btn-tar").href = tarUrl;
-            }
-          });
-        }
-      })
-      .catch(err => console.error("GitHub API Error:", err));
-
-    document.getElementById("btn-ipk").addEventListener("click", function(e) {
-      if (ipkUrl) {
-        e.preventDefault();
-        window.location.href = ipkUrl;
-      }
-    });
-
-    document.getElementById("btn-tar").addEventListener("click", function(e) {
-      if (tarUrl) {
-        e.preventDefault();
-        window.location.href = tarUrl;
-      }
-    });
-  </script>
-
-</body>
-</html>
+        <!-- Features Grid -->
+        <h2 class="section-title">🌟 أبرز مميزات البلوجن</h2>
+        <div class="features-grid">
+            <div class="feature-card">
+                <span class="feature-icon">🎨</span>
+                <h3>مصحف التجويد البصري الملون</h3>
+                <p>عرض جميع الحركات وأحكام التجويد مرمّزة بالألوان بوضوح عالٍ لتسهيل القراءة الصحي
