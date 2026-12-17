@@ -6,25 +6,30 @@
     <title>Quran Reader mizouh | إضافة القرآن الكريم لأجهزة Enigma2</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
     <style>
         :root {
-            --bg-dark: #0b1120;
-            --bg-card: #131c31;
-            --bg-card-hover: #192540;
+            --bg-dark: #070d19;
+            --bg-card: #0f172a;
+            --bg-card-hover: #17233f;
             --primary: #10b981;
-            --primary-glow: rgba(16, 185, 129, 0.25);
+            --primary-light: #34d399;
+            --primary-glow: rgba(16, 185, 129, 0.28);
             --accent-gold: #f59e0b;
             --accent-blue: #3b82f6;
+            --accent-red: #ef4444;
+            --accent-yellow: #eab308;
             --text-main: #f8fafc;
             --text-muted: #94a3b8;
             --border-color: rgba(255, 255, 255, 0.08);
+            --border-highlight: rgba(16, 185, 129, 0.35);
         }
 
         * {
             box-sizing: border-box;
             margin: 0;
             padding: 0;
+            scroll-behavior: smooth;
         }
 
         body {
@@ -33,18 +38,69 @@
             color: var(--text-main);
             line-height: 1.7;
             overflow-x: hidden;
+            background-image: radial-gradient(rgba(16, 185, 129, 0.04) 1px, transparent 1px);
+            background-size: 28px 28px;
         }
 
         .container {
-            max-width: 1120px;
+            max-width: 1140px;
             margin: 0 auto;
             padding: 0 20px;
         }
 
+        /* Navbar */
+        nav {
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            background: rgba(7, 13, 25, 0.85);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .nav-inner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            height: 68px;
+        }
+
+        .brand {
+            font-weight: 900;
+            font-size: 1.25rem;
+            color: var(--text-main);
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .brand span {
+            color: var(--primary);
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 22px;
+            list-style: none;
+        }
+
+        .nav-links a {
+            color: var(--text-muted);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.95rem;
+            transition: color 0.2s;
+        }
+
+        .nav-links a:hover {
+            color: var(--primary-light);
+        }
+
         /* Hero Section */
         header {
-            background: radial-gradient(circle at top center, rgba(16, 185, 129, 0.16), transparent 65%);
-            padding: 70px 0 50px;
+            background: radial-gradient(circle at 50% 0%, rgba(16, 185, 129, 0.18), transparent 65%);
+            padding: 75px 0 60px;
             text-align: center;
             border-bottom: 1px solid var(--border-color);
         }
@@ -54,19 +110,35 @@
             align-items: center;
             gap: 8px;
             background: rgba(16, 185, 129, 0.14);
-            border: 1px solid rgba(16, 185, 129, 0.4);
-            color: var(--primary);
-            padding: 6px 18px;
+            border: 1px solid var(--border-highlight);
+            color: var(--primary-light);
+            padding: 7px 20px;
             border-radius: 50px;
-            font-size: 0.9rem;
+            font-size: 0.92rem;
             font-weight: 700;
-            margin-bottom: 20px;
+            margin-bottom: 22px;
+            box-shadow: 0 0 20px rgba(16, 185, 129, 0.15);
+        }
+
+        .pulse-dot {
+            width: 8px;
+            height: 8px;
+            background: var(--primary-light);
+            border-radius: 50%;
+            animation: pulse 1.8s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 8px rgba(52, 211, 153, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); }
         }
 
         h1 {
-            font-size: 2.7rem;
-            font-weight: 800;
-            margin-bottom: 14px;
+            font-size: 3rem;
+            font-weight: 900;
+            margin-bottom: 16px;
+            letter-spacing: -0.5px;
             background: linear-gradient(135deg, #ffffff 30%, #34d399 100%);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
@@ -74,9 +146,9 @@
 
         .subtitle {
             color: var(--text-muted);
-            font-size: 1.15rem;
-            max-width: 720px;
-            margin: 0 auto 30px;
+            font-size: 1.18rem;
+            max-width: 740px;
+            margin: 0 auto 34px;
         }
 
         /* Stats Bar */
@@ -84,17 +156,18 @@
             display: flex;
             justify-content: center;
             flex-wrap: wrap;
-            gap: 16px;
-            margin-bottom: 35px;
+            gap: 14px;
+            margin-bottom: 38px;
         }
 
         .stat-pill {
-            background: var(--bg-card);
+            background: rgba(15, 23, 42, 0.9);
             border: 1px solid var(--border-color);
-            padding: 10px 22px;
+            padding: 11px 22px;
             border-radius: 14px;
-            font-size: 0.95rem;
+            font-size: 0.96rem;
             font-weight: 600;
+            backdrop-filter: blur(8px);
         }
 
         .stat-pill span {
@@ -102,7 +175,7 @@
             font-weight: 800;
         }
 
-        /* Download Buttons */
+        /* Buttons */
         .cta-group {
             display: flex;
             justify-content: center;
@@ -113,8 +186,9 @@
         .btn {
             display: inline-flex;
             align-items: center;
+            justify-content: center;
             gap: 10px;
-            padding: 14px 28px;
+            padding: 14px 30px;
             border-radius: 12px;
             font-size: 1.05rem;
             font-weight: 700;
@@ -125,267 +199,5 @@
         }
 
         .btn-primary {
-            background: var(--primary);
-            color: #052e16;
-            box-shadow: 0 8px 25px var(--primary-glow);
-        }
-
-        .btn-primary:hover {
-            transform: translateY(-2px);
-            background: #34d399;
-        }
-
-        .btn-secondary {
-            background: var(--bg-card);
-            color: var(--text-main);
-            border: 1px solid var(--border-color);
-        }
-
-        .btn-secondary:hover {
-            background: var(--bg-card-hover);
-            border-color: var(--primary);
-        }
-
-        /* Blue Button Showcase */
-        .blue-button-box {
-            background: linear-gradient(135deg, rgba(59, 130, 246, 0.15), rgba(16, 185, 129, 0.1));
-            border: 1px solid rgba(59, 130, 246, 0.35);
-            border-radius: 18px;
-            padding: 28px;
-            margin: 45px auto;
-            text-align: center;
-        }
-
-        .blue-button-box h2 {
-            font-size: 1.45rem;
-            margin-bottom: 12px;
-            color: #60a5fa;
-        }
-
-        .cycle-flow {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 12px;
-            margin-top: 16px;
-        }
-
-        .mode-chip {
-            background: var(--bg-dark);
-            border: 1px solid rgba(255, 255, 255, 0.12);
-            padding: 10px 20px;
-            border-radius: 10px;
-            font-weight: 700;
-            font-size: 1rem;
-        }
-
-        .mode-chip.tajweed {
-            border-color: var(--accent-gold);
-            color: var(--accent-gold);
-        }
-
-        /* Features Grid */
-        .section-title {
-            text-align: center;
-            font-size: 1.9rem;
-            font-weight: 800;
-            margin: 50px 0 30px;
-        }
-
-        .features-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-            gap: 20px;
-        }
-
-        .feature-card {
-            background: var(--bg-card);
-            border: 1px solid var(--border-color);
-            border-radius: 16px;
-            padding: 24px;
-            transition: transform 0.25s ease, border-color 0.25s ease;
-        }
-
-        .feature-card:hover {
-            transform: translateY(-4px);
-            border-color: rgba(16, 185, 129, 0.4);
-        }
-
-        .feature-icon {
-            font-size: 2rem;
-            margin-bottom: 12px;
-            display: block;
-        }
-
-        .feature-card h3 {
-            font-size: 1.2rem;
-            margin-bottom: 8px;
+            background: linear-gradient(135deg, #10b981, #059669);
             color: #ffffff;
-        }
-
-        .feature-card p {
-            color: var(--text-muted);
-            font-size: 0.95rem;
-        }
-
-        /* New Reciters Tag Cloud */
-        .reciters-section {
-            background: var(--bg-card);
-            border: 1px solid var(--border-color);
-            border-radius: 18px;
-            padding: 30px;
-            margin: 50px 0;
-        }
-
-        .reciters-tags {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 10px;
-            margin-top: 18px;
-        }
-
-        .reciter-tag {
-            background: rgba(16, 185, 129, 0.1);
-            border: 1px solid rgba(16, 185, 129, 0.25);
-            color: #a7f3d0;
-            padding: 6px 14px;
-            border-radius: 8px;
-            font-size: 0.92rem;
-            font-weight: 600;
-        }
-
-        /* Installation Terminal */
-        .install-box {
-            background: #060913;
-            border: 1px solid var(--border-color);
-            border-radius: 16px;
-            padding: 25px;
-            margin: 40px 0;
-        }
-
-        .code-wrapper {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            background: #0f172a;
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            padding: 14px 18px;
-            border-radius: 10px;
-            margin-top: 14px;
-            direction: ltr;
-        }
-
-        code {
-            color: #38bdf8;
-            font-family: monospace;
-            font-size: 0.95rem;
-            overflow-x: auto;
-            white-space: nowrap;
-        }
-
-        .copy-btn {
-            background: var(--primary);
-            color: #052e16;
-            border: none;
-            padding: 8px 16px;
-            border-radius: 8px;
-            font-family: 'Cairo', sans-serif;
-            font-weight: 700;
-            cursor: pointer;
-            flex-shrink: 0;
-        }
-
-        /* Remote Table */
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            background: var(--bg-card);
-            border-radius: 16px;
-            overflow: hidden;
-            margin: 30px 0 50px;
-        }
-
-        th, td {
-            padding: 15px 20px;
-            text-align: right;
-            border-bottom: 1px solid var(--border-color);
-        }
-
-        th {
-            background: rgba(16, 185, 129, 0.12);
-            color: var(--primary);
-            font-weight: 700;
-        }
-
-        footer {
-            text-align: center;
-            padding: 35px 20px;
-            border-top: 1px solid var(--border-color);
-            color: var(--text-muted);
-            font-size: 0.95rem;
-        }
-
-        footer a {
-            color: var(--primary);
-            text-decoration: none;
-            font-weight: 700;
-        }
-
-        @media (max-width: 640px) {
-            h1 { font-size: 2rem; }
-            .code-wrapper { flex-direction: column; align-items: stretch; }
-        }
-    </style>
-</head>
-<body>
-
-    <header>
-        <div class="container">
-            <div class="badge-new" id="version-badge">✨ تحديث جديد: مصحف التجويد الملون + 46 قارئاً</div>
-            <h1>Quran Reader mizouh</h1>
-            <p class="subtitle">
-                تجربة قرآنية متكاملة لأجهزة Enigma2 تجمع بين التلاوة الصوتية النقية والعرض البصري فائق السرعة بروايتي حفص وورش ومصحف التجويد الملون.
-            </p>
-
-            <div class="stats-bar">
-                <div class="stat-pill">🎙️ <span>46</span> قارئاً (حفص وورش)</div>
-                <div class="stat-pill">🎨 <span>3</span> أوضاع للمصحف الشريف</div>
-                <div class="stat-pill">⚡ <span>CDN</span> روابط صفحات فائقة السرعة</div>
-                <div class="stat-pill">🐍 متوافق مع <span>Python 2 & 3</span></div>
-            </div>
-
-            <div class="cta-group">
-                <a href="https://github.com/mizouh1984/quran_mizouh/releases/latest" id="download-ipk" class="btn btn-primary">
-                    ⬇️ تحميل أحدث حزمة IPK
-                </a>
-                <a href="https://github.com/mizouh1984/quran_mizouh" target="_blank" class="btn btn-secondary">
-                    💻 المستودع على GitHub
-                </a>
-            </div>
-        </div>
-    </header>
-
-    <main class="container">
-
-        <!-- Blue Button Feature -->
-        <section class="blue-button-box">
-            <h2>🔵 دورة التبديل الفوري عبر الزر الأزرق</h2>
-            <p style="color: var(--text-muted);">تنقل بضغطة زر واحدة من جهاز التحكم بين ثلاثة أنماط عرض كاملة (604 صفحات) مع تحديث روابط CDN السريعة:</p>
-            <div class="cycle-flow">
-                <div class="mode-chip">📖 مصحف حفص</div>
-                <span>⬅️</span>
-                <div class="mode-chip">📗 مصحف ورش</div>
-                <span>⬅️</span>
-                <div class="mode-chip tajweed">🎨 مصحف التجويد البصري الملون (جديد)</div>
-            </div>
-        </section>
-
-        <!-- Features Grid -->
-        <h2 class="section-title">🌟 أبرز مميزات البلوجن</h2>
-        <div class="features-grid">
-            <div class="feature-card">
-                <span class="feature-icon">🎨</span>
-                <h3>مصحف التجويد البصري الملون</h3>
-                <p>عرض جميع الحركات وأحكام التجويد مرمّزة بالألوان بوضوح عالٍ لتسهيل القراءة الصحي
