@@ -1,13 +1,13 @@
 {
   "plugin": "QuranMizouh",
   "name": "قارئ القرآن - mizouh المتميز",
-  "version": "3.5.4",
-  "release_date": "2026-12-15",
-  "force_auto_update": false,
-  "changelog_ar": "الإصدار 3.5.4: إضافة مصحف التجويد البصري الملون (جميع الحركات وأحكام التجويد ملونة) في دورة الزر الأزرق (حفص ↔ ورش ↔ مصحف التجويد)، وإضافة 15 قارئاً جديداً يتقدمهم الشيخ علي عبد الله جابر ومحمد جبريل ومصطفى إسماعيل والطبلاوي والبنا والقاسم والجهني وقراء ورش، مع تحديث روابط صور المصحف السريعة (CDN) ومنع انقطاع السور القصيرة.",
-  "changelog_en": "v3.5.4: Added Visual Color-Coded Tajweed Mushaf (full colored Tajweed & harakat) to the Blue button cycle (Hafs ↔ Warsh ↔ Tajweed Mushaf), added 15 newly verified reciters led by Ali Abdullah Jaber, Muhammad Jibreel, Mustafa Ismail, Tablawi, Banna & Warsh reciters, and upgraded to fast CDN Mushaf page mirrors with short-Surah RAM buffering.",
+  "version": "3.5.5",
+  "release_date": "2026-12-20",
+  "force_auto_update": true,
+  "changelog_ar": "الإصدار 3.5.5: إصلاح جذري لاستئناف التلاوة من الثانية الدقيقة بعد التوقف المؤقت أو الإيقاف أو الخروج من البلوجن (مع إعادة الاتصال التلقائي بعد التوقف الطويل)، وتوسيط نص وضع الاستماع الصوتي تماماً في منتصف الشاشة عند إخفاء المصحف، وإصلاح حفظ جميع الإعدادات (مثل محرك الصوت Exteplayer3 5002) بشكل دائم في ملف مستقل لا يضيع بعد إعادة التشغيل.",
+  "changelog_en": "v3.5.5: Fixed exact-second resume after pause/stop/exit (with verified multi-attempt seek & long-pause HTTP reconnect), mathematically centered audio-only text over a unified panel when hiding the Mushaf, and added atomic JSON persistence so all settings (including Exteplayer3 5002) survive restarts and OTA updates.",
   "package_url": "https://raw.githubusercontent.com/mizouh1984/quran_mizouh/main/enigma2-plugin-extensions-quranmizouh.tar.gz",
-  "ipk_url": "https://raw.githubusercontent.com/mizouh1984/quran_mizouh/main/enigma2-plugin-extensions-quranmizouh_3.5.4_all.ipk",
+  "ipk_url": "https://raw.githubusercontent.com/mizouh1984/quran_mizouh/main/enigma2-plugin-extensions-quranmizouh_3.5.5_all.ipk",
   "installer_url": "https://raw.githubusercontent.com/mizouh1984/quran_mizouh/main/install_quran_mizouh_allinone.sh",
   "reciters_feed_url": "https://raw.githubusercontent.com/mizouh1984/quran_mizouh/main/reciters_feed.json"
 }
