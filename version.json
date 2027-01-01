@@ -1,13 +1,13 @@
 {
   "plugin": "QuranMizouh",
   "name": "قارئ القرآن - mizouh المتميز",
-  "version": "3.5.5",
-  "release_date": "2026-12-20",
+  "version": "3.6.0",
+  "release_date": "2027-01-01",
   "force_auto_update": true,
-  "changelog_ar": "الإصدار 3.5.5: إصلاح جذري لاستئناف التلاوة من الثانية الدقيقة بعد التوقف المؤقت أو الإيقاف أو الخروج من البلوجن (مع إعادة الاتصال التلقائي بعد التوقف الطويل)، وتوسيط نص وضع الاستماع الصوتي تماماً في منتصف الشاشة عند إخفاء المصحف، وإصلاح حفظ جميع الإعدادات (مثل محرك الصوت Exteplayer3 5002) بشكل دائم في ملف مستقل لا يضيع بعد إعادة التشغيل.",
-  "changelog_en": "v3.5.5: Fixed exact-second resume after pause/stop/exit (with verified multi-attempt seek & long-pause HTTP reconnect), mathematically centered audio-only text over a unified panel when hiding the Mushaf, and added atomic JSON persistence so all settings (including Exteplayer3 5002) survive restarts and OTA updates.",
+  "changelog_ar": "الإصدار 3.6.0: ترقية صور المصحف الشريف إلى دقة WQHD فائقة الوضوح (1920×3106 لحفص و1260×1969 لورش) مع تكبير سلس عالي الجودة ومجلد تخزين مؤقت جديد، وإصلاح جذري لمشكلة اختيار القارئ بحيث يعمل القارئ المختار فعلاً دون الرجوع إلى العجمي أو سورة يونس، وتحديث جميع روابط القراء إلى روابط البث المباشر السريعة (cdn.mp3quran.net) بدون تحويلات وإزالة الروابط المعطلة وإضافة قراء ورش كاملين وموثوقين.",
+  "changelog_en": "v3.6.0: Upgraded Mushaf pages to WQHD ultra-sharp resolution (1920x3106 Hafs, 1260x1969 Warsh) with high-quality smooth ePicLoad scaling & fresh cache folders, fixed reciter selection bug (guaranteed exact row resolution, resets stale seek timestamp on reciter switch, prevents background feed snaps), and migrated all reciter links to verified zero-redirect direct cdn.mp3quran.net URLs while replacing 3 dead 404 Warsh feeds with complete 114-surah reciters.",
   "package_url": "https://raw.githubusercontent.com/mizouh1984/quran_mizouh/main/enigma2-plugin-extensions-quranmizouh.tar.gz",
-  "ipk_url": "https://raw.githubusercontent.com/mizouh1984/quran_mizouh/main/enigma2-plugin-extensions-quranmizouh_3.5.5_all.ipk",
+  "ipk_url": "https://raw.githubusercontent.com/mizouh1984/quran_mizouh/main/enigma2-plugin-extensions-quranmizouh_3.6.0_all.ipk",
   "installer_url": "https://raw.githubusercontent.com/mizouh1984/quran_mizouh/main/install_quran_mizouh_allinone.sh",
   "reciters_feed_url": "https://raw.githubusercontent.com/mizouh1984/quran_mizouh/main/reciters_feed.json"
 }

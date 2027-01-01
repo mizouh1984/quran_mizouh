@@ -1,8 +1,8 @@
 {
   "plugin": "QuranMizouh",
-  "version": "3.5.5",
-  "updated_at": "2026-12-20",
-  "reciters_count": 46,
+  "version": "3.6.0",
+  "updated_at": "2027-01-01",
+  "reciters_count": 47,
   "reciters": [
     {
       "id": "afasy-hafs",
@@ -11,7 +11,7 @@
       "name_fr": "Mishary Rashid Alafasy",
       "riwaya": "hafs",
       "country": "الكويت",
-      "server": "https://server8.mp3quran.net/afs/",
+      "server": "https://cdn.mp3quran.net/audio/mishary-alafasy/r1/",
       "quran_com_id": 7,
       "bitrate": "128 kbps"
     },
@@ -22,7 +22,7 @@
       "name_fr": "Ali Abdullah Jaber",
       "riwaya": "hafs",
       "country": "السعودية",
-      "server": "https://server11.mp3quran.net/a_jbr/",
+      "server": "https://cdn.mp3quran.net/audio/ali-jaber/r1/",
       "quran_com_id": 0,
       "bitrate": "128 kbps"
     },
@@ -33,7 +33,7 @@
       "name_fr": "Ahmad bin Ali Al-Ajmy",
       "riwaya": "hafs",
       "country": "السعودية",
-      "server": "https://server10.mp3quran.net/ajm/",
+      "server": "https://cdn.mp3quran.net/audio/ahmad-ajmi/r1/",
       "quran_com_id": 0,
       "bitrate": "128 kbps"
     },
@@ -44,7 +44,7 @@
       "name_fr": "Abdelbasset (Murattal)",
       "riwaya": "hafs",
       "country": "مصر",
-      "server": "https://server7.mp3quran.net/basit/",
+      "server": "https://cdn.mp3quran.net/audio/abdulbasit-abdulsamad/r3/",
       "quran_com_id": 2,
       "bitrate": "128 kbps"
     },
@@ -55,7 +55,7 @@
       "name_fr": "Abdelbasset (Mujawwad)",
       "riwaya": "hafs",
       "country": "مصر",
-      "server": "https://server7.mp3quran.net/basit/Almusshaf-Al-Mojawwad/",
+      "server": "https://cdn.mp3quran.net/audio/abdulbasit-abdulsamad/r1/",
       "quran_com_id": 1,
       "bitrate": "128 kbps"
     },
@@ -66,7 +66,7 @@
       "name_fr": "Al-Hussary (Murattal)",
       "riwaya": "hafs",
       "country": "مصر",
-      "server": "https://server13.mp3quran.net/husr/",
+      "server": "https://cdn.mp3quran.net/audio/mahmoud-husary/r1/",
       "quran_com_id": 6,
       "bitrate": "128 kbps"
     },
@@ -77,7 +77,7 @@
       "name_fr": "Al-Hussary (Muallim)",
       "riwaya": "hafs",
       "country": "مصر",
-      "server": "https://server13.mp3quran.net/husr/",
+      "server": "https://cdn.mp3quran.net/audio/mahmoud-husary/r6/",
       "quran_com_id": 12,
       "bitrate": "128 kbps"
     },
@@ -88,7 +88,7 @@
       "name_fr": "El-Minshawi (Murattal)",
       "riwaya": "hafs",
       "country": "مصر",
-      "server": "https://server10.mp3quran.net/minsh/",
+      "server": "https://cdn.mp3quran.net/audio/muhammad-minshawi/r1/",
       "quran_com_id": 9,
       "bitrate": "128 kbps"
     },
@@ -99,7 +99,7 @@
       "name_fr": "El-Minshawi (Mujawwad)",
       "riwaya": "hafs",
       "country": "مصر",
-      "server": "https://server10.mp3quran.net/minsh/Almusshaf-Al-Mojawwad/",
+      "server": "https://cdn.mp3quran.net/audio/muhammad-minshawi/r2/",
       "quran_com_id": 8,
       "bitrate": "128 kbps"
     },
@@ -110,7 +110,7 @@
       "name_fr": "Abderrahmane Al-Soudais",
       "riwaya": "hafs",
       "country": "السعودية",
-      "server": "https://server11.mp3quran.net/sds/",
+      "server": "https://cdn.mp3quran.net/audio/abdulrahman-sudais/r1/",
       "quran_com_id": 3,
       "bitrate": "128 kbps"
     },
@@ -121,7 +121,7 @@
       "name_fr": "Saoud Al-Shuraim",
       "riwaya": "hafs",
       "country": "السعودية",
-      "server": "https://server7.mp3quran.net/shur/",
+      "server": "https://cdn.mp3quran.net/audio/saud-shuraim/r1/",
       "quran_com_id": 10,
       "bitrate": "128 kbps"
     },
@@ -132,7 +132,7 @@
       "name_fr": "Abou Bakr Al-Shatri",
       "riwaya": "hafs",
       "country": "السعودية",
-      "server": "https://server11.mp3quran.net/shatri/",
+      "server": "https://cdn.mp3quran.net/audio/abubakr-shatri/r1/",
       "quran_com_id": 4,
       "bitrate": "128 kbps"
     },
@@ -143,7 +143,7 @@
       "name_fr": "Hani Ar-Rifai",
       "riwaya": "hafs",
       "country": "السعودية",
-      "server": "https://server8.mp3quran.net/hani/",
+      "server": "https://cdn.mp3quran.net/audio/hani-rifai/r1/",
       "quran_com_id": 5,
       "bitrate": "128 kbps"
     },
@@ -154,7 +154,7 @@
       "name_fr": "Maher Al-Muaiqly",
       "riwaya": "hafs",
       "country": "السعودية",
-      "server": "https://server12.mp3quran.net/maher/",
+      "server": "https://cdn.mp3quran.net/audio/maher-muaiqly/r1/",
       "quran_com_id": 0,
       "bitrate": "128 kbps"
     },
@@ -165,7 +165,7 @@
       "name_fr": "Saad Al-Ghamdi",
       "riwaya": "hafs",
       "country": "السعودية",
-      "server": "https://server7.mp3quran.net/s_gmd/",
+      "server": "https://cdn.mp3quran.net/audio/saad-ghamdi/r1/",
       "quran_com_id": 0,
       "bitrate": "128 kbps"
     },
@@ -176,7 +176,7 @@
       "name_fr": "Yasser Al-Dosari",
       "riwaya": "hafs",
       "country": "السعودية",
-      "server": "https://server11.mp3quran.net/yasser/",
+      "server": "https://cdn.mp3quran.net/audio/yasser-dosari/r1/",
       "quran_com_id": 0,
       "bitrate": "128 kbps"
     },
@@ -187,7 +187,7 @@
       "name_fr": "Nasser Al-Qatami",
       "riwaya": "hafs",
       "country": "السعودية",
-      "server": "https://server6.mp3quran.net/qtm/",
+      "server": "https://cdn.mp3quran.net/audio/nasser-qatami/r1/",
       "quran_com_id": 0,
       "bitrate": "128 kbps"
     },
@@ -198,7 +198,7 @@
       "name_fr": "Fares Abbad",
       "riwaya": "hafs",
       "country": "اليمن",
-      "server": "https://server8.mp3quran.net/frs_a/",
+      "server": "https://cdn.mp3quran.net/audio/fares-abbad/r1/",
       "quran_com_id": 0,
       "bitrate": "128 kbps"
     },
@@ -209,7 +209,7 @@
       "name_fr": "Idris Abkar",
       "riwaya": "hafs",
       "country": "السعودية",
-      "server": "https://server6.mp3quran.net/abkr/",
+      "server": "https://cdn.mp3quran.net/audio/idrees-abkar/r1/",
       "quran_com_id": 0,
       "bitrate": "128 kbps"
     },
@@ -220,7 +220,7 @@
       "name_fr": "Muhammad Ayyub",
       "riwaya": "hafs",
       "country": "السعودية",
-      "server": "https://server8.mp3quran.net/ayyub/",
+      "server": "https://cdn.mp3quran.net/audio/muhammad-ayyub/r1/",
       "quran_com_id": 0,
       "bitrate": "128 kbps"
     },
@@ -231,7 +231,7 @@
       "name_fr": "Ali Al-Houdhaifi",
       "riwaya": "hafs",
       "country": "السعودية",
-      "server": "https://server9.mp3quran.net/hthfi/",
+      "server": "https://cdn.mp3quran.net/audio/ali-hudhaifi/r1/",
       "quran_com_id": 0,
       "bitrate": "128 kbps"
     },
@@ -242,7 +242,7 @@
       "name_fr": "Khalid Al-Jaleel",
       "riwaya": "hafs",
       "country": "السعودية",
-      "server": "https://server10.mp3quran.net/jleel/",
+      "server": "https://cdn.mp3quran.net/audio/khalid-jalil/r1/",
       "quran_com_id": 0,
       "bitrate": "128 kbps"
     },
@@ -374,7 +374,7 @@
       "name_fr": "Omar Al-Qazabri",
       "riwaya": "warsh",
       "country": "المغرب",
-      "server": "https://server9.mp3quran.net/omar_warsh/",
+      "server": "https://cdn.mp3quran.net/audio/omar-kazabri/r1/",
       "quran_com_id": 0,
       "bitrate": "128 kbps"
     },
@@ -385,7 +385,7 @@
       "name_fr": "Yassin Al-Jazaery",
       "riwaya": "warsh",
       "country": "الجزائر",
-      "server": "https://server11.mp3quran.net/qari/",
+      "server": "https://cdn.mp3quran.net/audio/yassen-jazairi/r1/",
       "quran_com_id": 0,
       "bitrate": "128 kbps"
     },
@@ -396,7 +396,7 @@
       "name_fr": "Laayoun El-Kouchi",
       "riwaya": "warsh",
       "country": "المغرب",
-      "server": "https://server11.mp3quran.net/koshi/",
+      "server": "https://cdn.mp3quran.net/audio/laayoun-kouchi/r1/",
       "quran_com_id": 0,
       "bitrate": "128 kbps"
     },
@@ -407,7 +407,7 @@
       "name_fr": "Abdelbasset (Warsh)",
       "riwaya": "warsh",
       "country": "مصر",
-      "server": "https://server10.mp3quran.net/basit_warsh/",
+      "server": "https://cdn.mp3quran.net/audio/abdulbasit-abdulsamad/r2/",
       "quran_com_id": 0,
       "bitrate": "128 kbps"
     },
@@ -418,7 +418,7 @@
       "name_fr": "Al-Hussary (Warsh)",
       "riwaya": "warsh",
       "country": "مصر",
-      "server": "https://server13.mp3quran.net/husr/Rewayat-Warsh-A-n-Nafi/",
+      "server": "https://cdn.mp3quran.net/audio/mahmoud-husary/r3/",
       "quran_com_id": 0,
       "bitrate": "128 kbps"
     },
@@ -429,7 +429,7 @@
       "name_fr": "Rachid Belalya",
       "riwaya": "warsh",
       "country": "الجزائر",
-      "server": "https://server6.mp3quran.net/bl3/Rewayat-Warsh-A-n-Nafi/",
+      "server": "https://cdn.mp3quran.net/audio/rachid-belalia/r1/",
       "quran_com_id": 0,
       "bitrate": "128 kbps"
     },
@@ -440,29 +440,40 @@
       "name_fr": "Ibrahim Al-Dosari (Warsh)",
       "riwaya": "warsh",
       "country": "السعودية",
-      "server": "https://server10.mp3quran.net/ibrahim_dosri/Rewayat-Warsh-A-n-Nafi/",
+      "server": "https://cdn.mp3quran.net/audio/ibrahim-dosari/r1/",
       "quran_com_id": 0,
       "bitrate": "128 kbps"
     },
     {
-      "id": "hsain-warsh",
-      "name_ar": "عبد الحميد احساين (ورش)",
-      "name_en": "Abdelhamid Hssain (Warsh)",
-      "name_fr": "Abdelhamid Hssain (Warsh)",
+      "id": "edghouch-warsh",
+      "name_ar": "عبد الكريم الدغوش (ورش)",
+      "name_en": "Abdulkareem Edghouch (Warsh)",
+      "name_fr": "Abdulkareem Edghouch (Warsh)",
       "riwaya": "warsh",
       "country": "المغرب",
-      "server": "https://server12.mp3quran.net/hsn/",
+      "server": "https://cdn.mp3quran.net/audio/abdulkareem-edghouch/r1/",
       "quran_com_id": 0,
       "bitrate": "128 kbps"
     },
     {
-      "id": "daif-warsh",
-      "name_ar": "محمد السيد ضيف (ورش)",
-      "name_en": "Mohamed Sayed Daif (Warsh)",
-      "name_fr": "Mohamed Sayed Daif (Warsh)",
+      "id": "deeban-warsh",
+      "name_ar": "أحمد ديبان (ورش)",
+      "name_en": "Ahmad Deeban (Warsh)",
+      "name_fr": "Ahmad Deeban (Warsh)",
       "riwaya": "warsh",
-      "country": "مصر",
-      "server": "https://server11.mp3quran.net/m_daif/",
+      "country": "المغرب",
+      "server": "https://cdn.mp3quran.net/audio/ahmad-deeban/r7/",
+      "quran_com_id": 0,
+      "bitrate": "128 kbps"
+    },
+    {
+      "id": "abdulkareem-warsh",
+      "name_ar": "محمد عبد الكريم (ورش)",
+      "name_en": "Muhammad Abdulkareem (Warsh)",
+      "name_fr": "Muhammad Abdulkareem (Warsh)",
+      "riwaya": "warsh",
+      "country": "السودان",
+      "server": "https://cdn.mp3quran.net/audio/muhammad-abdulkareem/r2/",
       "quran_com_id": 0,
       "bitrate": "128 kbps"
     },
@@ -473,7 +484,7 @@
       "name_fr": "Younes Souilass (Warsh)",
       "riwaya": "warsh",
       "country": "المغرب",
-      "server": "https://server16.mp3quran.net/souilass/Rewayat-Warsh-A-n-Nafi/",
+      "server": "https://cdn.mp3quran.net/audio/younes-souilass/r1/",
       "quran_com_id": 0,
       "bitrate": "128 kbps"
     },
