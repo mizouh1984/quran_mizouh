@@ -1,6 +1,6 @@
 #!/bin/sh
 # =========================================================================
-# قارئ القرآن - mizouh المتميز (الإصدار v3.6.0) - ملف تثبيت شامل (All-in-One)
+# قارئ القرآن - mizouh المتميز (الإصدار v3.6.1) - ملف تثبيت شامل (All-in-One)
 # مستودع التحديث التلقائي: https://github.com/mizouh1984/quran_mizouh
 # متوافق مع OpenATV / OpenPLi / OpenBH / EGAMI / Pure2 / VTi / DreamOS
 # =========================================================================
@@ -16,7 +16,7 @@ if [ -n "$FREE_KB" ] && [ "$FREE_KB" -lt "$MIN_FREE_KB" ] 2>/dev/null; then
     exit 1
 fi
 
-echo ">>> جارٍ تثبيت قارئ القرآن - mizouh المتميز (الإصدار v3.6.0)..."
+echo ">>> جارٍ تثبيت قارئ القرآن - mizouh المتميز (الإصدار v3.6.1)..."
 rm -rf "$PLUGIN_DIR"
 mkdir -p "$PLUGIN_DIR/locale"
 
@@ -24,7 +24,7 @@ cat << 'QURAN_MIZOUH_EOF' > "/usr/lib/enigma2/python/Plugins/Extensions/QuranMiz
 # -*- coding: utf-8 -*-
 """
 قارئ القرآن - mizouh المتميز (Quran Reader - mizouh Al-Mutamayiz)
-Enigma2 FullHD (1920x1080) Plugin v3.6.0
+Enigma2 FullHD (1920x1080) Plugin v3.6.1
 Performance & Control Architecture:
   1. Double-Buffered Instant Mushaf Page Flipping (< 2ms): Secondary ePicLoad pre-decodes next page in RAM + configurable 2.0s anticipation
   2. Ultra-Fast O(log N) Bisect Recitation Sync (150ms timer, < 0.05ms CPU per tick) + Page-Only fast path (zero ScrollLabel reflow)
@@ -361,6 +361,7 @@ class QuranMizouhMainScreen(Screen):
         self.pending_resume_sec = self.last_pos_sec if self.last_pos_sec >= 2.0 else None
         self.pending_resume_ayah = self.current_ayah if (self.pending_resume_sec is None and self.current_ayah > 1 and not restore_state) else None
         self.pending_update_info = None
+        self._dismissed_update_ver = None
         self.pending_download_status = None
         self.is_downloading_offline = False
         self._closing_for_skin_reload = False
@@ -688,41 +689,52 @@ class QuranMizouhMainScreen(Screen):
         if not update_info:
             return
 
-        new_ver = update_info.get("version", "")
-        changelog = update_info.get("changelog_ar") or update_info.get("changelog_en") or ""
-        force_auto = bool(update_info.get("force_auto_update", False))
+        new_ver = str(update_info.get("version", "")).strip()
+        if not new_ver or self._dismissed_update_ver == new_ver:
+            return
+        self._prompt_update_confirmation(update_info)
 
-        if force_auto and config.plugins.quranmizouh.auto_update.value:
-            self["status_bar"].setText(f"جارٍ التحديث التلقائي إلى v{new_ver}...")
-            self.apply_ota_update(update_info)
-        else:
-            msg = (
-                f"يتوفر تحديث جديد لبلوجن قارئ القرآن - mizouh المتميز\n"
-                f"الإصدار الحالي: v{PLUGIN_VERSION}  ←  الإصدار الجديد: v{new_ver}\n\n"
-                f"{changelog}\n\n"
-                f"هل تريد التحديث الآن وإعادة تشغيل الواجهة؟"
-            )
-            self.session.openWithCallback(
-                lambda confirmed: self.apply_ota_update(update_info) if confirmed else None,
-                MessageBox,
-                msg,
-                MessageBox.TYPE_YESNO,
-            )
+    def _prompt_update_confirmation(self, update_info):
+        """Always asks the user (YES / NO) before downloading & installing any update."""
+        new_ver = str(update_info.get("version", "")).strip()
+        changelog = update_info.get("changelog_ar") or update_info.get("changelog_en") or ""
+        msg = (
+            f"هناك تحديث جديد لبلوجن قارئ القرآن - mizouh المتميز\n"
+            f"الإصدار الحالي: v{PLUGIN_VERSION}  ←  الإصدار الجديد: v{new_ver}\n\n"
+            f"{changelog}\n\n"
+            f"هل تريد التحديث الآن أم لا؟"
+        )
+
+        def _on_choice(confirmed):
+            if confirmed:
+                self.apply_ota_update(update_info)
+            else:
+                self._dismissed_update_ver = new_ver
+                self["status_bar"].setText(f"تم تأجيل التحديث v{new_ver}")
+
+        self.session.openWithCallback(
+            _on_choice,
+            MessageBox,
+            msg,
+            MessageBox.TYPE_YESNO,
+        )
 
     def apply_ota_update(self, update_info):
+        new_ver = str(update_info.get("version", "")).strip()
+        self["status_bar"].setText(f"جارٍ تحميل والتحقق من التحديث v{new_ver}...")
         self.save_playback_position(flush_disk=True)
         ok, message = self.updater.download_and_install_update(update_info)
         if ok:
             self.session.openWithCallback(
                 lambda _res=None: self.session.open(TryQuitMainloop, 3),
                 MessageBox,
-                f"{message}\nجارٍ إعادة تشغيل Enigma2 لتفعيل الإصدار v{update_info.get('version', '')}...",
+                f"{message}\nجارٍ إعادة تشغيل Enigma2 لتفعيل الإصدار v{new_ver}...",
                 MessageBox.TYPE_INFO,
-                timeout=3,
+                timeout=4,
             )
         else:
-            self["status_bar"].setText("تعذر التحديث التلقائي")
-            self.session.open(MessageBox, message, MessageBox.TYPE_ERROR, timeout=5)
+            self["status_bar"].setText("تعذر التحديث — لم يتم إعادة التشغيل")
+            self.session.open(MessageBox, message, MessageBox.TYPE_ERROR, timeout=8)
 
     def on_mushaf_decoded(self, picInfo=None):
         ptr = self.picload.getData()
@@ -2079,7 +2091,8 @@ class QuranMizouhMainScreen(Screen):
         self.populate_lists(keep_current=True, preserve_highlight=True)
         update_info = self.updater.check_for_update()
         if update_info:
-            self.apply_ota_update(update_info)
+            self._dismissed_update_ver = None
+            self._prompt_update_confirmation(update_info)
         else:
             self["status_bar"].setText(f"v{PLUGIN_VERSION} · محدث لأحدث إصدار")
             self.session.open(
@@ -2659,6 +2672,8 @@ and pushes automatic mass updates to all customer Enigma2 receivers at once.
 
 import json
 import os
+import re
+import shutil
 import ssl
 import tarfile
 import time
@@ -2672,6 +2687,7 @@ from .version import (
 )
 
 PLUGIN_DIR = os.path.dirname(os.path.abspath(__file__))
+PLUGIN_REL_PREFIX = "usr/lib/enigma2/python/Plugins/Extensions/QuranMizouh/"
 CATALOG_FILE = os.path.join(PLUGIN_DIR, "reciters_feed.json")
 MIN_FLASH_FREE_BYTES = 5 * 1024 * 1024  # 5 MB Flash Space Guard
 
@@ -2686,6 +2702,22 @@ def _parse_version(ver_str):
     while len(parts) < 3:
         parts.append(0)
     return tuple(parts[:3])
+
+
+def _extract_plugin_version_from_text(text):
+    m = re.search(r'PLUGIN_VERSION\s*=\s*["\']([^"\']+)["\']', str(text or ""))
+    return m.group(1).strip() if m else ""
+
+
+def _clear_pycache(target_dir):
+    for root, dirs, _files in os.walk(target_dir):
+        if "__pycache__" in dirs:
+            cache_path = os.path.join(root, "__pycache__")
+            try:
+                shutil.rmtree(cache_path, ignore_errors=True)
+            except OSError:
+                pass
+            dirs.remove("__pycache__")
 
 
 def _ssl_context():
@@ -2735,7 +2767,11 @@ class PluginAutoUpdater:
         bust_url = f"{url}{sep}t={int(time.time())}"
         req = urllib.request.Request(
             bust_url,
-            headers={"User-Agent": f"QuranMizouh-Updater/{PLUGIN_VERSION}"},
+            headers={
+                "User-Agent": f"QuranMizouh-Updater/{PLUGIN_VERSION}",
+                "Cache-Control": "no-cache, no-store, must-revalidate",
+                "Pragma": "no-cache",
+            },
         )
         with urllib.request.urlopen(req, timeout=timeout, context=_ssl_context()) as resp:
             return resp.read()
@@ -2775,18 +2811,20 @@ class PluginAutoUpdater:
     def download_and_install_update(self, manifest):
         """
         Verifies >= 5 MB free flash space on /, downloads tar.gz from GitHub into .part,
-        extracts cleanly into QuranMizouh, and applies 755/644 permissions.
+        verifies PLUGIN_VERSION inside the archive BEFORE extracting (prevents infinite restart loops!),
+        extracts cleanly into QuranMizouh, clears stale __pycache__, and verifies version on disk.
         """
         enough_space, free_bytes = _has_enough_flash_space("/")
         if not enough_space:
             free_mb = round(free_bytes / (1024.0 * 1024.0), 2)
             return False, f"المساحة الحرة على الفلاش ({free_mb} MB) أقل من 5 MB — تم إلغاء التحديث حمايةً للرسيفر."
 
+        expected_ver = str(manifest.get("version", "")).strip()
         pkg_url = manifest.get("package_url") or PACKAGE_TAR_URL
         tmp_part = "/tmp/quran_mizouh_ota.tar.gz.part"
         tmp_tar = "/tmp/quran_mizouh_ota.tar.gz"
         try:
-            data = self._fetch_bytes(pkg_url, timeout=25)
+            data = self._fetch_bytes(pkg_url, timeout=30)
             if not data or len(data) < 2048:
                 return False, "ملف التحديث المستلم من GitHub غير مكتمل."
 
@@ -2795,15 +2833,62 @@ class PluginAutoUpdater:
             os.replace(tmp_part, tmp_tar)
 
             with tarfile.open(tmp_tar, "r:gz") as tar:
-                members = [
-                    m for m in tar.getmembers()
-                    if m.name.startswith("usr/lib/enigma2/python/Plugins/Extensions/QuranMizouh/")
-                    and ".." not in m.name
-                ]
-                tar.extractall(path="/", members=members)
+                members = []
+                archive_ver = ""
+                for m in tar.getmembers():
+                    norm_name = m.name.lstrip("./")
+                    if not norm_name.startswith(PLUGIN_REL_PREFIX) or ".." in norm_name:
+                        continue
+                    if norm_name == PLUGIN_REL_PREFIX + "version.py":
+                        vf = tar.extractfile(m)
+                        if vf:
+                            archive_ver = _extract_plugin_version_from_text(vf.read().decode("utf-8", errors="ignore"))
+                    members.append(m)
 
+                if not members:
+                    return False, "حزمة التحديث على GitHub لا تحتوي على ملفات البلوجن المطلوبة — لم يتم إعادة التشغيل."
+
+                if not archive_ver:
+                    return False, "تعذر قراءة رقم الإصدار داخل حزمة التحديث — لم يتم إعادة التشغيل."
+
+                if _parse_version(archive_ver) <= _parse_version(PLUGIN_VERSION):
+                    return False, (
+                        f"ملف الحزمة على GitHub لا يزال بالإصدار القديم (v{archive_ver}) وليس الإصدار الجديد (v{expected_ver}).\n"
+                        f"يرجى رفع ملف enigma2-plugin-extensions-quranmizouh.tar.gz المحدّث إلى المستودع أولاً.\n"
+                        f"تم إلغاء التحديث بدون إعادة تشغيل."
+                    )
+
+                for m in members:
+                    norm_name = m.name.lstrip("./")
+                    rel_path = norm_name[len(PLUGIN_REL_PREFIX):]
+                    if not rel_path:
+                        continue
+                    dest_path = os.path.join(PLUGIN_DIR, rel_path)
+                    if m.isdir():
+                        os.makedirs(dest_path, exist_ok=True)
+                    elif m.isfile():
+                        os.makedirs(os.path.dirname(dest_path), exist_ok=True)
+                        src = tar.extractfile(m)
+                        if src is None:
+                            continue
+                        part_dest = dest_path + ".part"
+                        with src, open(part_dest, "wb") as out:
+                            shutil.copyfileobj(src, out)
+                        os.replace(part_dest, dest_path)
+
+            _clear_pycache(PLUGIN_DIR)
             _apply_safe_permissions(PLUGIN_DIR)
-            return True, "تم تثبيت التحديث الجديد بنجاح من GitHub!"
+
+            # Post-extract disk verification: never claim success if version.py wasn't updated!
+            disk_ver = ""
+            ver_path = os.path.join(PLUGIN_DIR, "version.py")
+            if os.path.exists(ver_path):
+                with open(ver_path, "r", encoding="utf-8", errors="ignore") as vf:
+                    disk_ver = _extract_plugin_version_from_text(vf.read())
+            if _parse_version(disk_ver) <= _parse_version(PLUGIN_VERSION):
+                return False, f"تعذر تحديث ملف الإصدار على القرص (الحالي: v{disk_ver}) — لم يتم إعادة التشغيل."
+
+            return True, f"تم تثبيت التحديث الجديد (v{disk_ver}) بنجاح من GitHub!"
         except Exception as err:
             return False, f"فشل تحميل التحديث من GitHub: {err}"
         finally:
@@ -2820,7 +2905,7 @@ cat << 'QURAN_MIZOUH_EOF' > "/usr/lib/enigma2/python/Plugins/Extensions/QuranMiz
 # -*- coding: utf-8 -*-
 # الإصدار الرسمي وإعدادات مستودع التحديث التلقائي عبر GitHub
 
-PLUGIN_VERSION = "3.6.0"
+PLUGIN_VERSION = "3.6.1"
 GITHUB_USER = "mizouh1984"
 GITHUB_REPO = "quran_mizouh"
 GITHUB_BRANCH = "main"
@@ -3624,7 +3709,7 @@ QURAN_MIZOUH_EOF
 cat << 'QURAN_MIZOUH_EOF' > "/usr/lib/enigma2/python/Plugins/Extensions/QuranMizouh/reciters_feed.json"
 {
   "plugin": "QuranMizouh",
-  "version": "3.6.0",
+  "version": "3.6.1",
   "updated_at": "2027-01-01",
   "reciters_count": 47,
   "reciters": [
@@ -4735,7 +4820,7 @@ rm -f /tmp/quran_mizouh_icon.b64
 find "$PLUGIN_DIR" -type d -exec chmod 755 {} \;
 find "$PLUGIN_DIR" -type f -exec chmod 644 {} \;
 
-echo ">>> تم تثبيت قارئ القرآن - mizouh المتميز v3.6.0 بنجاح!"
+echo ">>> تم تثبيت قارئ القرآن - mizouh المتميز v3.6.1 بنجاح!"
 echo ">>> جارٍ إعادة تشغيل واجهة Enigma2 بأمان..."
 sleep 2
 if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet enigma2 2>/dev/null; then

@@ -1,6 +1,6 @@
 # قارئ القرآن - mizouh المتميز (Quran Reader - mizouh)
 
-![Version](https://img.shields.io/badge/Version-v3.6.0-C9A24D?style=for-the-badge)
+![Version](https://img.shields.io/badge/Version-v3.6.1-C9A24D?style=for-the-badge)
 ![Reciters](https://img.shields.io/badge/Reciters-47-16A34A?style=for-the-badge)
 ![Updated](https://img.shields.io/badge/Updated-2027--01--01-2563EB?style=for-the-badge)
 ![Enigma2-Plugin](https://img.shields.io/badge/Enigma2--Plugin-Python%203-0F172A?style=for-the-badge)
@@ -9,7 +9,7 @@
 
 ---
 
-## أبرز المميزات في الإصدار `v3.6.0`
+## أبرز المميزات في الإصدار `v3.6.1`
 
 - **المساعد القرآني الذكي (AI Tadabbur & Search)**: بحث دلالي بالمعنى والموضوع (مثل: «آيات عن الصبر عند الابتلاء» أو «قصص الأنبياء في سورة الشعراء») يجلب الآيات مع **أسباب النزول** والفوائد التدبرية.
 - **مُصحّح التلاوة واختبار الحفظ للعائلة والأبناء [زر 2 / MENU]**: يعرض بداية الآية ويخفي نهايتها (أو يختبرك في الآية التالية)، وبالضغط على **OK** تُكشف الإجابة وتُسمَع مباشرة بصوت القارئ.
@@ -23,10 +23,10 @@
 
 ## التثبيت عبر ملف IPK (للمنتديات و USB)
 
-انقل الملف `enigma2-plugin-extensions-quranmizouh_3.6.0_all.ipk` إلى مجلد `/tmp` على جهاز Enigma2 ثم نفّذ:
+انقل الملف `enigma2-plugin-extensions-quranmizouh_3.6.1_all.ipk` إلى مجلد `/tmp` على جهاز Enigma2 ثم نفّذ:
 
 ```sh
-opkg install --force-overwrite /tmp/enigma2-plugin-extensions-quranmizouh_3.6.0_all.ipk
+opkg install --force-overwrite /tmp/enigma2-plugin-extensions-quranmizouh_3.6.1_all.ipk
 ```
 
 ## أمر التثبيت بسطر واحد للزبائن (Telnet / SSH)
@@ -41,7 +41,7 @@ wget -q --no-check-certificate "https://raw.githubusercontent.com/mizouh1984/qur
 
 - `version.json`
 - `enigma2-plugin-extensions-quranmizouh.tar.gz`
-- `enigma2-plugin-extensions-quranmizouh_3.6.0_all.ipk`
+- `enigma2-plugin-extensions-quranmizouh_3.6.1_all.ipk`
 - `reciters_feed.json`
 - `install_quran_mizouh_allinone.sh`
 - `README.md`
