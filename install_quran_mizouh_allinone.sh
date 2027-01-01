@@ -1,6 +1,6 @@
 #!/bin/sh
 # =========================================================================
-# قارئ القرآن - mizouh المتميز (الإصدار v3.6.1) - ملف تثبيت شامل (All-in-One)
+# قارئ القرآن - mizouh المتميز (الإصدار v3.6.2) - ملف تثبيت شامل (All-in-One)
 # مستودع التحديث التلقائي: https://github.com/mizouh1984/quran_mizouh
 # متوافق مع OpenATV / OpenPLi / OpenBH / EGAMI / Pure2 / VTi / DreamOS
 # =========================================================================
@@ -16,7 +16,7 @@ if [ -n "$FREE_KB" ] && [ "$FREE_KB" -lt "$MIN_FREE_KB" ] 2>/dev/null; then
     exit 1
 fi
 
-echo ">>> جارٍ تثبيت قارئ القرآن - mizouh المتميز (الإصدار v3.6.1)..."
+echo ">>> جارٍ تثبيت قارئ القرآن - mizouh المتميز (الإصدار v3.6.2)..."
 rm -rf "$PLUGIN_DIR"
 mkdir -p "$PLUGIN_DIR/locale"
 
@@ -24,7 +24,7 @@ cat << 'QURAN_MIZOUH_EOF' > "/usr/lib/enigma2/python/Plugins/Extensions/QuranMiz
 # -*- coding: utf-8 -*-
 """
 قارئ القرآن - mizouh المتميز (Quran Reader - mizouh Al-Mutamayiz)
-Enigma2 FullHD (1920x1080) Plugin v3.6.1
+Enigma2 FullHD (1920x1080) Plugin v3.6.2
 Performance & Control Architecture:
   1. Double-Buffered Instant Mushaf Page Flipping (< 2ms): Secondary ePicLoad pre-decodes next page in RAM + configurable 2.0s anticipation
   2. Ultra-Fast O(log N) Bisect Recitation Sync (150ms timer, < 0.05ms CPU per tick) + Page-Only fast path (zero ScrollLabel reflow)
@@ -367,7 +367,8 @@ class QuranMizouhMainScreen(Screen):
         self._closing_for_skin_reload = False
 
         self.reciters = self.api.get_reciters_by_riwaya(self.riwaya)
-        self.current_reciter = next((r for r in self.reciters if r["id"] == saved_reciter_id), self.reciters[0])
+        self._reciter_list_snapshot = [dict(r) for r in self.reciters]
+        self.current_reciter = dict(next((r for r in self.reciters if r["id"] == saved_reciter_id), self.reciters[0]))
         self._last_hafs_reciter_id = self.current_reciter["id"] if self.riwaya in ("hafs", "tajweed") else ""
         self._last_warsh_reciter_id = self.current_reciter["id"] if self.riwaya == "warsh" else ""
 
@@ -377,6 +378,8 @@ class QuranMizouhMainScreen(Screen):
         self["pane_btn_surahs"] = Label("◀ يسار: السور")
         self["pane_bar_reciters"] = Label("")
         self["pane_bar_surahs"] = Label("")
+        self["reciter_active_bar"] = Label("")
+        self["surah_active_bar"] = Label("")
         self["reciter_title"] = Label("")
         self["surah_title"] = Label(self.locale.t("surahs"))
         self["reciter_list"] = MenuList([])
@@ -393,9 +396,9 @@ class QuranMizouhMainScreen(Screen):
         self["key_green"] = Label("تشغيل / مؤقت")
         self["key_yellow"] = Label("المصحف")
         self["key_blue"] = Label("")
-        self["status_bar"] = Label(f"v{PLUGIN_VERSION} · ▶ يمين: القراء · ◀ يسار: السور")
+        self["status_bar"] = Label(f"v{PLUGIN_VERSION} · زر 6/AUDIO: اختيار القارئ · 7/8: تبديل سريع")
         self["controls_hint"] = Label(
-            "▶ يمين: القراء   ·   ◀ يسار: السور   ·   ▲▼: تنقل   ·   OK: تشغيل   ·   CH±: قلب الصفحة   ·   <</>>: سورة سابقة/تالية   ·   0: صورة/نص   ·   INFO: بحث   ·   REC: تحميل   ·   MENU: القائمة"
+            "6 / AUDIO: قائمة القراء   ·   7/8: القارئ السابق/التالي   ·   ▶ يمين: القراء   ·   ◀ يسار: السور   ·   CH±: صفحة   ·   0: صورة/نص   ·   REC: تحميل   ·   MENU: القائمة"
         )
 
         # Ultra-responsive 150ms timer with O(log N) binary search (< 0.05ms CPU cost per tick!)
@@ -487,8 +490,18 @@ class QuranMizouhMainScreen(Screen):
             -1,
         )
 
+        # Dedicated AUDIO button opens full Reciters ChoiceBox on every Enigma2 remote
+        self["audio_key_actions"] = ActionMap(
+            ["InfobarAudioSelectionActions"],
+            {
+                "audioSelection": self.open_reciter_picker,
+            },
+            -1,
+        )
+
         # Quick numeric shortcuts (ActionMap avoids passing extra digit arg; handlers also accept *args):
-        # 0 = Mushaf Image/Text | 1 = Split-Screen Tafsir | 2 = Recitation Quiz | 3 = Mutashabihat | 4 = Tajweed Guide | 5 = Surah Info Card
+        # 0 = Mushaf Image/Text | 1 = Split-Screen Tafsir | 2 = Recitation Quiz | 3 = Mutashabihat | 4 = Tajweed Guide
+        # 5 = Surah Info Card | 6 = Reciters Picker | 7 = Prev Reciter | 8 = Next Reciter | 9 = Active Stream Info
         self["num_actions"] = ActionMap(
             ["NumberActions"],
             {
@@ -498,6 +511,10 @@ class QuranMizouhMainScreen(Screen):
                 "3": self.show_mutashabihat_alert,
                 "4": self.show_tajweed_guide,
                 "5": self.show_highlighted_surah_card,
+                "6": self.open_reciter_picker,
+                "7": self.prev_reciter_quick,
+                "8": self.next_reciter_quick,
+                "9": self.show_active_stream_info,
             },
             -1,
         )
@@ -564,6 +581,8 @@ class QuranMizouhMainScreen(Screen):
         if is_reciters:
             self["pane_bar_reciters"].show()
             self["pane_bar_surahs"].hide()
+            self["reciter_active_bar"].show()
+            self["surah_active_bar"].hide()
             self["pane_btn_reciters"].setText("● ▶ يمين: القراء")
             self["pane_btn_surahs"].setText("◀ يسار: السور")
             self["reciter_title"].setText(f"▶ القراء ({riwaya_title} · {len(self.reciters)}) [نشط]")
@@ -573,6 +592,8 @@ class QuranMizouhMainScreen(Screen):
         else:
             self["pane_bar_reciters"].hide()
             self["pane_bar_surahs"].show()
+            self["reciter_active_bar"].hide()
+            self["surah_active_bar"].show()
             self["pane_btn_reciters"].setText("▶ يمين: القراء")
             self["pane_btn_surahs"].setText("● ◀ يسار: السور")
             self["reciter_title"].setText(f"القراء ({riwaya_title} · {len(self.reciters)})")
@@ -697,10 +718,11 @@ class QuranMizouhMainScreen(Screen):
     def _prompt_update_confirmation(self, update_info):
         """Always asks the user (YES / NO) before downloading & installing any update."""
         new_ver = str(update_info.get("version", "")).strip()
-        changelog = update_info.get("changelog_ar") or update_info.get("changelog_en") or ""
+        changelog = str(update_info.get("changelog_ar") or update_info.get("changelog_en") or "").strip()
+        if len(changelog) > 190:
+            changelog = changelog[:187].rstrip() + "..."
         msg = (
-            f"هناك تحديث جديد لبلوجن قارئ القرآن - mizouh المتميز\n"
-            f"الإصدار الحالي: v{PLUGIN_VERSION}  ←  الإصدار الجديد: v{new_ver}\n\n"
+            f"تحديث جديد متاح (v{PLUGIN_VERSION} → v{new_ver})\n"
             f"{changelog}\n\n"
             f"هل تريد التحديث الآن أم لا؟"
         )
@@ -802,9 +824,10 @@ class QuranMizouhMainScreen(Screen):
                 self.current_reciter = dict(matched_cur)
 
         riwaya_title = self._riwaya_display_title()
-        self["reciter_list"].setList([(r["name_ar"], dict(r)) for r in self.reciters])
+        self._reciter_list_snapshot = [dict(r) for r in self.reciters]
+        self["reciter_list"].setList([(r["name_ar"], dict(r)) for r in self._reciter_list_snapshot])
         target_rec_id = highlighted_reciter_id if (preserve_highlight and highlighted_reciter_id and self.active_pane == "reciters") else self.current_reciter["id"]
-        idx_rec = next((i for i, r in enumerate(self.reciters) if r["id"] == target_rec_id), 0)
+        idx_rec = next((i for i, r in enumerate(self._reciter_list_snapshot) if r["id"] == target_rec_id), 0)
         try:
             self["reciter_list"].moveToIndex(idx_rec)
         except Exception:
@@ -1258,8 +1281,13 @@ class QuranMizouhMainScreen(Screen):
         sref.setName(f"سورة {SURAHS_LIST[surah_num - 1]['name_ar']} - {reciter['name_ar']}")
 
         self._play_started_ts = time.monotonic()
-        self.session.nav.playService(sref)
-        self.play_state = "playing"
+        try:
+            self.session.nav.playService(sref)
+            self.play_state = "playing"
+        except Exception as err:
+            self.play_state = "stopped"
+            self["status_bar"].setText(f"✖ تعذر تشغيل {reciter['name_ar']}: {err}")
+            return
 
         if self._loaded_surah_num == surah_num:
             self.update_active_ui()
@@ -1727,7 +1755,11 @@ class QuranMizouhMainScreen(Screen):
         else:
             pref_id = self._last_warsh_reciter_id if next_riwaya == "warsh" else self._last_hafs_reciter_id
             matched_pref = next((r for r in next_reciters if r["id"] == pref_id), None)
-            self.current_reciter = matched_pref or next_reciters[0]
+            self.current_reciter = dict(matched_pref or next_reciters[0])
+            self.last_pos_sec = 0.0
+            self.pending_resume_sec = None
+            self.pending_resume_ayah = None
+            self.current_ayah = 1
 
         if next_riwaya == "tajweed":
             self.show_mushaf = True
@@ -1771,19 +1803,27 @@ class QuranMizouhMainScreen(Screen):
         self.session.open(MessageBox, card_text, MessageBox.TYPE_INFO, timeout=10)
 
     def _resolve_selected_reciter(self):
-        """Reliably resolves the highlighted reciter via both getCurrent() and getSelectedIndex()."""
+        """Reliably resolves the highlighted reciter using snapshot + getCurrent() + getSelectedIndex()."""
+        snapshot = getattr(self, "_reciter_list_snapshot", None) or self.reciters
         chosen = None
         try:
-            idx = self["reciter_list"].getSelectedIndex()
-            if idx is not None and 0 <= idx < len(self.reciters):
-                chosen = dict(self.reciters[idx])
+            sel = self["reciter_list"].getCurrent()
+            if sel and len(sel) > 1 and isinstance(sel[1], dict) and sel[1].get("id"):
+                chosen = dict(sel[1])
         except Exception:
             chosen = None
         if chosen is None:
             try:
-                sel = self["reciter_list"].getCurrent()
-                if sel and len(sel) > 1 and isinstance(sel[1], dict):
-                    chosen = dict(sel[1])
+                idx = self["reciter_list"].getSelectedIndex()
+                if idx is not None and 0 <= idx < len(snapshot):
+                    chosen = dict(snapshot[idx])
+            except Exception:
+                chosen = None
+        if chosen is None:
+            try:
+                idx2 = self["reciter_list"].l.getCurrentSelectionIndex()
+                if idx2 is not None and 0 <= idx2 < len(snapshot):
+                    chosen = dict(snapshot[idx2])
             except Exception:
                 chosen = None
         if chosen and chosen.get("id"):
@@ -1791,6 +1831,106 @@ class QuranMizouhMainScreen(Screen):
             if fresh:
                 chosen = dict(fresh)
         return chosen
+
+    def _apply_selected_reciter(self, chosen, auto_play=True):
+        """Atomically switches active reciter, resets resume position, syncs list highlight, and starts playback."""
+        if not chosen or not chosen.get("id"):
+            return
+        fresh = self.api.find_reciter_by_id(chosen["id"])
+        rec = dict(fresh) if fresh else dict(chosen)
+        self.current_reciter = rec
+        if self.riwaya == "warsh":
+            self._last_warsh_reciter_id = rec.get("id", "")
+        else:
+            self._last_hafs_reciter_id = rec.get("id", "")
+
+        # Always start newly selected reciter cleanly from 00:00 (never seek using previous reciter's timestamp!)
+        self.last_pos_sec = 0.0
+        self.pending_resume_sec = None
+        self.pending_resume_ayah = None
+        self.current_ayah = 1
+        self._max_pos_sec = 0.0
+        self._last_known_total_sec = 0.0
+
+        snapshot = getattr(self, "_reciter_list_snapshot", None) or self.reciters
+        idx_rec = next((i for i, r in enumerate(snapshot) if r.get("id") == rec.get("id")), -1)
+        if idx_rec >= 0:
+            try:
+                self["reciter_list"].moveToIndex(idx_rec)
+            except Exception:
+                pass
+
+        self.save_playback_position(flush_disk=True)
+        riwaya_title = self._riwaya_display_title()
+        surah_name = SURAHS_LIST[self.current_surah - 1]["name_ar"]
+        self["riwaya_label"].setText(f"{riwaya_title}  ·  {rec['name_ar']}")
+        self["status_bar"].setText(f"▶ جارٍ تشغيل: {rec['name_ar']} · سورة {surah_name}")
+        self._refresh_audio_only_label()
+        if auto_play:
+            self.play_continuous_surah(resume_sec=None)
+
+    def open_reciter_picker(self, *args):
+        """Key 6 / AUDIO / MENU: Opens full-screen ChoiceBox listing ALL reciters for instant UP/DOWN/OK selection."""
+        recs = list(self.api.get_reciters_by_riwaya(self.riwaya) or self.reciters)
+        if not recs:
+            self["status_bar"].setText("لا توجد قائمة قراء متاحة حالياً")
+            return
+        cur_id = self.current_reciter.get("id", "")
+        choices = [
+            (f"{'✔ ' if r['id'] == cur_id else '   '}{i + 1:02d} - {r['name_ar']}", dict(r))
+            for i, r in enumerate(recs)
+        ]
+        riwaya_title = self._riwaya_display_title()
+
+        def _on_pick(selected):
+            if selected and len(selected) >= 2 and isinstance(selected[1], dict):
+                self._apply_selected_reciter(selected[1], auto_play=True)
+
+        try:
+            from Screens.ChoiceBox import ChoiceBox
+            self.session.openWithCallback(
+                _on_pick,
+                ChoiceBox,
+                title=f"اختر القارئ ({riwaya_title} · {len(recs)} قارئاً)",
+                list=choices,
+            )
+        except Exception as err:
+            self["status_bar"].setText(f"تعذر فتح قائمة القراء: {err}")
+
+    def prev_reciter_quick(self, *args):
+        """Key 7: Instantly switches to the previous reciter in current Riwaya."""
+        recs = self.api.get_reciters_by_riwaya(self.riwaya) or self.reciters
+        if not recs:
+            return
+        cur_id = self.current_reciter.get("id", "")
+        idx = next((i for i, r in enumerate(recs) if r["id"] == cur_id), 0)
+        self._apply_selected_reciter(recs[(idx - 1) % len(recs)], auto_play=True)
+
+    def next_reciter_quick(self, *args):
+        """Key 8: Instantly switches to the next reciter in current Riwaya."""
+        recs = self.api.get_reciters_by_riwaya(self.riwaya) or self.reciters
+        if not recs:
+            return
+        cur_id = self.current_reciter.get("id", "")
+        idx = next((i for i, r in enumerate(recs) if r["id"] == cur_id), 0)
+        self._apply_selected_reciter(recs[(idx + 1) % len(recs)], auto_play=True)
+
+    def show_active_stream_info(self, *args):
+        """Key 9: Displays active reciter ID, Riwaya, audio engine, and exact streaming URL for quick troubleshooting."""
+        rec = self.current_reciter or {}
+        surah_name = SURAHS_LIST[self.current_surah - 1]["name_ar"]
+        url = self.api.build_audio_url(rec, self.current_surah)
+        svc_type = self._get_player_service_type()
+        engine = "Exteplayer3 (5002)" if svc_type == 5002 else "GStreamer (4097)"
+        msg = (
+            f"معلومات البث الحالي (v{PLUGIN_VERSION})\n\n"
+            f"القارئ: {rec.get('name_ar', '')}\n"
+            f"المعرّف: {rec.get('id', '')}  ·  الرواية: {self.riwaya}\n"
+            f"السورة: {self.current_surah:03d} - {surah_name}\n"
+            f"المحرك: {engine}  ·  الحالة: {self.play_state}\n\n"
+            f"الرابط:\n{url}"
+        )
+        self.session.open(MessageBox, msg, MessageBox.TYPE_INFO, timeout=10)
 
     def _resolve_selected_surah_num(self):
         try:
@@ -1855,28 +1995,12 @@ class QuranMizouhMainScreen(Screen):
         if self.active_pane == "reciters":
             chosen = self._resolve_selected_reciter()
             if not chosen:
-                self["status_bar"].setText("تعذر تحديد القارئ — اضغط يمين ثم اختر القارئ واضغط OK")
+                self.open_reciter_picker()
                 return
             if chosen["id"] == self.current_reciter.get("id") and self.play_state in ("playing", "paused"):
                 self.toggle_play_pause()
                 return
-            self.current_reciter = dict(chosen)
-            if self.riwaya == "warsh":
-                self._last_warsh_reciter_id = chosen.get("id", "")
-            else:
-                self._last_hafs_reciter_id = chosen.get("id", "")
-            # Always start the newly selected reciter cleanly from 00:00 (never seek with previous reciter's timestamp!)
-            self.last_pos_sec = 0.0
-            self.pending_resume_sec = None
-            self.pending_resume_ayah = None
-            self.current_ayah = 1
-            self.save_playback_position(flush_disk=True)
-            riwaya_title = self._riwaya_display_title()
-            surah_name = SURAHS_LIST[self.current_surah - 1]["name_ar"]
-            self["riwaya_label"].setText(f"{riwaya_title}  ·  {self.current_reciter['name_ar']}")
-            self["status_bar"].setText(f"▶ جارٍ تشغيل: {self.current_reciter['name_ar']} · سورة {surah_name}")
-            self._refresh_audio_only_label()
-            self.play_continuous_surah(resume_sec=None)
+            self._apply_selected_reciter(chosen, auto_play=True)
         else:
             chosen_num = self._resolve_selected_surah_num()
             if chosen_num is None:
@@ -2009,6 +2133,9 @@ class QuranMizouhMainScreen(Screen):
             self.session.open(MessageBox, "دليل التجويد: 🔴 مد · 🟢 غنة · 🔵 قلقلة · 🟣 إدغام · 🩵 إقلاب · 🟠 وقف", MessageBox.TYPE_INFO, timeout=5)
 
     def _on_menu_closed(self, action=None):
+        if action == "pick_reciter":
+            self.open_reciter_picker()
+            return
         if action == "download_offline":
             self.start_background_download()
             return
@@ -2051,6 +2178,11 @@ class QuranMizouhMainScreen(Screen):
                 self._predecoded_page_key = None
                 self._predecoding_page_key = None
                 self._predecoded_pixmap = None
+                if not same_audio_group:
+                    self.last_pos_sec = 0.0
+                    self.pending_resume_sec = None
+                    self.pending_resume_ayah = None
+                    self.current_ayah = 1
                 self.populate_lists(keep_current=same_audio_group)
             self.save_playback_position(flush_disk=True)
 
@@ -2156,6 +2288,10 @@ class QuranMizouhMenuScreen(ConfigListScreen, Screen):
         self.skin = build_menu_skin(config.plugins.quranmizouh.skin_theme.value)
         Screen.__init__(self, session)
         self.updater = updater
+        self._pick_reciter_entry = getConfigListEntry(
+            "🎙 اختيار القارئ من القائمة الكاملة (حفص / ورش) [زر 6 / AUDIO]",
+            ConfigNothing(),
+        )
         self._download_entry = getConfigListEntry(
             f"⬇ تحميل سورة ({current_surah_name}) للاستماع بدون إنترنت",
             ConfigNothing(),
@@ -2174,6 +2310,7 @@ class QuranMizouhMenuScreen(ConfigListScreen, Screen):
         )
 
         entries = [
+            self._pick_reciter_entry,
             self._download_entry,
             self._split_tafsir_entry,
             self._quiz_entry,
@@ -2213,6 +2350,9 @@ class QuranMizouhMenuScreen(ConfigListScreen, Screen):
 
     def on_ok_pressed(self):
         cur = self["config"].getCurrent()
+        if cur is self._pick_reciter_entry:
+            self.close("pick_reciter")
+            return
         if cur is self._download_entry:
             self.close("download_offline")
             return
@@ -2579,10 +2719,12 @@ def build_main_skin(theme_key="emerald_gold"):
         <widget name="pane_btn_reciters" position="1612,118" size="224,36" font="Regular;21" foregroundColor="{p['title']}" backgroundColor="{p['card']}" halign="center" valign="center" transparent="1" zPosition="3" />
 
         <widget name="reciter_title" position="1372,168" size="464,34" font="Regular;23" foregroundColor="{p['accent']}" backgroundColor="{p['sidebar']}" halign="right" transparent="1" />
-        <widget name="reciter_list" position="1372,206" size="464,232" itemHeight="38" font="Regular;22" foregroundColor="{p['text']}" backgroundColor="{p['sidebar']}" scrollbarMode="showOnDemand" />
+        <widget name="reciter_active_bar" position="1372,202" size="464,4" backgroundColor="{p['accent']}" zPosition="3" />
+        <widget name="reciter_list" position="1372,208" size="464,230" itemHeight="38" font="Regular;22" foregroundColor="{p['text']}" backgroundColor="{p['sidebar']}" foregroundColorSelected="#090E0D" backgroundColorSelected="{p['accent']}" enableWrapAround="1" scrollbarMode="showOnDemand" zPosition="2" />
         <eLabel position="1372,446" size="464,2" backgroundColor="{p['divider']}" />
         <widget name="surah_title" position="1372,456" size="464,34" font="Regular;23" foregroundColor="{p['accent']}" backgroundColor="{p['sidebar']}" halign="right" transparent="1" />
-        <widget name="surah_list" position="1372,494" size="464,436" itemHeight="38" font="Regular;22" foregroundColor="{p['text']}" backgroundColor="{p['sidebar']}" scrollbarMode="showOnDemand" />
+        <widget name="surah_active_bar" position="1372,490" size="464,4" backgroundColor="{p['accent']}" zPosition="3" />
+        <widget name="surah_list" position="1372,496" size="464,434" itemHeight="38" font="Regular;22" foregroundColor="{p['text']}" backgroundColor="{p['sidebar']}" foregroundColorSelected="#090E0D" backgroundColorSelected="{p['accent']}" enableWrapAround="1" scrollbarMode="showOnDemand" zPosition="2" />
 
         <!-- Center Pure Real Printed WQHD Mushaf Page (592x836, smooth high-quality scaling, ZERO overlay boxes) -->
         <widget name="mushaf_frame_bg" position="700,96" size="616,852" backgroundColor="{p['mushaf_frame']}" zPosition="-1" transparent="0" />
@@ -2905,7 +3047,7 @@ cat << 'QURAN_MIZOUH_EOF' > "/usr/lib/enigma2/python/Plugins/Extensions/QuranMiz
 # -*- coding: utf-8 -*-
 # الإصدار الرسمي وإعدادات مستودع التحديث التلقائي عبر GitHub
 
-PLUGIN_VERSION = "3.6.1"
+PLUGIN_VERSION = "3.6.2"
 GITHUB_USER = "mizouh1984"
 GITHUB_REPO = "quran_mizouh"
 GITHUB_BRANCH = "main"
@@ -3709,7 +3851,7 @@ QURAN_MIZOUH_EOF
 cat << 'QURAN_MIZOUH_EOF' > "/usr/lib/enigma2/python/Plugins/Extensions/QuranMizouh/reciters_feed.json"
 {
   "plugin": "QuranMizouh",
-  "version": "3.6.1",
+  "version": "3.6.2",
   "updated_at": "2027-01-01",
   "reciters_count": 47,
   "reciters": [
@@ -4820,7 +4962,7 @@ rm -f /tmp/quran_mizouh_icon.b64
 find "$PLUGIN_DIR" -type d -exec chmod 755 {} \;
 find "$PLUGIN_DIR" -type f -exec chmod 644 {} \;
 
-echo ">>> تم تثبيت قارئ القرآن - mizouh المتميز v3.6.1 بنجاح!"
+echo ">>> تم تثبيت قارئ القرآن - mizouh المتميز v3.6.2 بنجاح!"
 echo ">>> جارٍ إعادة تشغيل واجهة Enigma2 بأمان..."
 sleep 2
 if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet enigma2 2>/dev/null; then
